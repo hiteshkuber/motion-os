@@ -99,5 +99,5 @@ function done(){$('modal').close();save();render()}
 $('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else {for(let j=0;j<+f.c.value;j++)s.sets.push({...x});updateRest(s.rest?.seconds??90,true)}done()}
 if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
 }
-</script><script src="plus.js"></script><script src="health.js"></script><script src="heart.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script src="health.js"></script><script src="heart.js"></script><script src="sleep.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
 </script></html>

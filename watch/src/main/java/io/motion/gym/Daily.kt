@@ -37,7 +37,7 @@ internal object Daily {
         }
     }
     fun status(c:Context,message:String){
-        update(c,"status",true){it.put("message",message).put("pulseStatus","Workout only")}
+        update(c,"status",true){it.put("message",message).put("pulseStatus","Workout only").put("sleepStatus","Auto sleep off")}
     }
     fun configure(context:Context,on:Boolean,done:()->Unit={}){
         val c=context.applicationContext
@@ -47,7 +47,7 @@ internal object Daily {
             try {
                 val client=HealthServices.getClient(c).passiveMonitoringClient
                 if(!enabled(c)){
-                    c.dailyPrefs().edit().putBoolean("pulseEnabled",false).apply()
+                    c.dailyPrefs().edit().putBoolean("pulseEnabled",false).putBoolean("autoSleep",false).apply()
                     client.clearPassiveListenerServiceAsync().await()
                     status(c,"Activity off")
                     return@launch
@@ -63,14 +63,24 @@ internal object Daily {
                     DataType.HEART_RATE_BPM !in supported -> "Daily HR unavailable"
                     else -> {types.add(DataType.HEART_RATE_BPM); "Daily HR enabled"}
                 }
-                val config=PassiveListenerConfig.Builder()
-                if(types.isEmpty()){
+                val states=caps.supportedUserActivityStates
+                val available=UserActivityState.USER_ACTIVITY_ASLEEP in states &&
+                    UserActivityState.USER_ACTIVITY_PASSIVE in states
+                c.dailyPrefs().edit().putBoolean("sleepAvailable",available).apply()
+                val auto=available && c.dailyPrefs().getBoolean("autoSleep",false)
+                val sleepStatus=when {
+                    !available -> "Auto sleep unavailable"
+                    auto -> "Auto sleep enabled"
+                    else -> "Auto sleep off"
+                }
+                val config=PassiveListenerConfig.Builder().setShouldUserActivityInfoBeRequested(auto)
+                if(types.isEmpty() && !auto){
                     status(c,"Daily readings unavailable")
                     return@launch
                 }
                 client.setPassiveListenerServiceAsync(DailyListener::class.java,config.setDataTypes(types).build()).await()
                 update(c,"status",true){
-                    it.put("message","Activity enabled").put("pulseStatus",pulseStatus)
+                    it.put("message","Activity enabled").put("pulseStatus",pulseStatus).put("sleepStatus",sleepStatus)
                 }
             } catch(e:Exception){
                 status(c,"Check permissions and retry")
@@ -91,6 +101,9 @@ class DailyBoot:BroadcastReceiver(){
 }
 
 class DailyListener:PassiveListenerService(){
+    override fun onUserActivityInfoReceived(info:UserActivityInfo){
+        sleepEvent(info)
+    }
     override fun onPermissionLost(){
         Daily.status(this,"Check permissions and retry")
     }
@@ -159,5 +172,6 @@ internal fun Main.healthMenu(){
         label("Sync watch activity to your phone in the background.").textSize=12f
         action("Enable activity"){change(true)}
     }
+    action(if(dailyPrefs().contains("bedtime"))"Wake up" else "Sleep"){sleepMenu()}
     action("Back"){home()}
 }

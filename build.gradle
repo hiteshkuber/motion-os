@@ -8,7 +8,7 @@ subprojects {
  android {
   namespace 'io.motion.gym'
   compileSdk 35
-  defaultConfig { applicationId 'io.motion.gym'; minSdk 30; targetSdk 35; versionCode 9; versionName '1.8' }
+  defaultConfig { applicationId 'io.motion.gym'; minSdk 30; targetSdk 35; versionCode 10; versionName '1.9' }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget='17' }
  }

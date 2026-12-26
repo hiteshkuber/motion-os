@@ -62,7 +62,7 @@ function drawHealth(){
  healthPages.get(page)(row,key)
 }
 function healthHelp(){
- show('Watch setup','<p>On the watch, open Motion OS → Health → Enable activity. Allow physical activity. You can turn it off in the same menu.</p><p>Wear OS sends readings in batches. Sync can take time. A dash means no reading. No Samsung Health login is needed.</p><p>Daily snapshots use the watch’s local date and a rolling 30-day window. Workout history is kept separately. Turning tracking off stops new activity collection.</p>')
+ show('Watch setup','<p>On the watch, open Motion OS → Health → Enable activity. Allow physical activity. You can turn it off in the same menu.</p><p>Wear OS sends readings in batches. Sync can take time. A dash means no reading. No Samsung Health login is needed. For daily pulse or sleep options, open Heart rate or Sleep under Health on your watch.</p><p>Daily snapshots use the watch’s local date and a rolling 30-day window. Workout history is kept separately. Turning tracking off stops new activity collection.</p>')
 }
 function activeMinutes(d){
  const row=snapshots[healthDate(d)]||{}

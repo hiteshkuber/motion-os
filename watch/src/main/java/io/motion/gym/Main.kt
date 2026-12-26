@@ -81,6 +81,7 @@ class Main:Activity(){
             if(perms.any { checkSelfPermission(it)!=0 }) enable()
             else startForegroundService(Intent(this,Tracker::class.java).setAction("start"))
         }
+        if(dailyPrefs().contains("bedtime"))action("Wake up"){sleepMenu()}
         action("Health"){healthMenu()}
         action("Last workout"){
             val prefs=getSharedPreferences("gym",0)

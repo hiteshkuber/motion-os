@@ -32,3 +32,6 @@ button:disabled{opacity:.35}
 .zone b{text-align:right}
 #health .row h3{margin:0}
 #health .card .row button{background:#edf5e9;padding:10px}
+.nightButton{background:#cbf6a8;width:100%;border-radius:24px;color:#103327;margin-top:5px}
+#nightForm input{display:block;max-width:100%;font-size:16px;margin:7px 0 16px}
+#nightError{color:#993f24}
