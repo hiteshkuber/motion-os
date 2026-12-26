@@ -68,6 +68,7 @@ function total(a){return a.sets.reduce((v,r)=>v+r.w*r.r,0)}
 function rows(a,edit){return a.sets.map((x,i)=>'<div class="row card"><span>'+safe(titleOf(x.n))+'<em>Set '+a.sets.slice(0,i+1).filter(y=>x.n===y.n).length+' · '+x.r+' reps × '+x.w+' kg</em></span>'+(edit?'<button onclick="entry('+x.n+','+i+')">Edit</button>':'')+'</div>').join('')}
 function render(){
 renderPlans()
+syncSuggestions()
 if(!$('insights').hidden)analytics()
 tick()
 $('state').textContent=s?'●  SESSION IN PROGRESS':'GYM SESSION'
@@ -90,9 +91,10 @@ function entry(n,i){
 if(!s)return show(safe(titleOf(n)),'<form><button type=button onclick="start();entry('+n+')">Start Gym to log sets</button></form>')
 let prev=s.sets[i]||s.sets.filter(x=>x.n===n).pop()||data.past.find(a=>a.sets.some(x=>x.n===n))?.sets.filter(x=>x.n===n).pop(),edit=i!==undefined
 show(safe(titleOf(n)),'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+((edit?prev.r:s.plan?.steps.find(x=>x.n===n)?.r)||prev?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
+if(!edit)offerProgression(n)
 function done(){$('modal').close();save();render()}
 $('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else {for(let j=0;j<+f.c.value;j++)s.sets.push({...x});updateRest(s.rest?.seconds??90,true)}done()}
 if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
 }
-</script><script src="plus.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
 </script></html>

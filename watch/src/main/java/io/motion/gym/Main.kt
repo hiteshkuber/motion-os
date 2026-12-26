@@ -143,9 +143,33 @@ class Main:Activity(){
         }
     }
  }
- fun editor(){
+ fun suggestion(){
+    val prefs=getSharedPreferences("gym",0)
+    val cache=JSONObject(prefs.getString("suggestions","{}")!!)
+    val tip=cache.optJSONObject(current.toString())?:return
+    val planId=tip.optLong("session")
+    if(planId!=0L && planId!=shown)return
+    val age=System.currentTimeMillis()-tip.optLong("end")
+    if(age !in 0L..2419200000L)return
+    val logged=Tracker.instance?.sets?:return
+    for(i in 0 until logged.length())if(logged.getJSONObject(i).getInt("n")==current)return
+    val w=tip.getDouble("w")
+    val r=tip.getInt("r")
+    val load=if(w==0.0)"Bodyweight" else "$w kg"
+    label(tip.getString("reason")).apply {textSize=12f}
+    if(w*2==(w*2).toInt().toDouble()){
+        action("Use $load × $r"){
+            weight=(w*2).toInt()
+            reps=r
+            count=1
+            editor(false)
+        }
+    } else label("$load × $r")
+ }
+ fun editor(showTip:Boolean=true){
     clear()
     label(exerciseName(current))
+    if(showTip)suggestion()
     fun step(title:String,change:(Int)->String){
         val line=android.widget.LinearLayout(this)
         panel.addView(line,-1,-2)
@@ -346,6 +370,10 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     info=result
  }
  fun read(item:DataItem){
+    if(item.uri.path=="/suggestions"){
+        prefs.edit().putString("suggestions",String(item.data?:return)).apply()
+        return
+    }
     if(item.uri.path=="/rest"){
         val event=JSONObject(String(item.data?:return))
         val prior=JSONObject(prefs.getString("remoteRest","{}")!!)

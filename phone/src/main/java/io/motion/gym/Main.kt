@@ -26,6 +26,10 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         }
         web.loadUrl("file:///android_asset/index.html")
     }
+    @JavascriptInterface fun suggestions(json:String){
+        client.putDataItem(PutDataRequest.create("/suggestions").setData(json.toByteArray()).setUrgent())
+            .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
+    }
     @JavascriptInterface fun rest(json:String){
         client.putDataItem(PutDataRequest.create("/rest").setData(json.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
