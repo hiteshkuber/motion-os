@@ -124,6 +124,18 @@ class Main:Activity(){
             }}
         }
         action("Repeat last set"){Tracker.instance?.repeatLast()}
+        action("Rest timer"){
+            clear()
+            action("Skip rest"){Tracker.instance?.let { it.changeRest(it.restSeconds,true) };home()}
+            label("Rest after sets")
+            for(seconds in listOf(30,60,90,120,180,0)){
+                action(if(seconds==0)"Off" else "$seconds sec"){
+                    Tracker.instance?.let { it.changeRest(seconds,seconds==0 || it.restUntil<=System.currentTimeMillis()) }
+                    home()
+                }
+            }
+            action("Back"){home()}
+        }
         action("Stop Gym"){
             clear()
             action("Finish & save"){Tracker.stop=true;home()}
@@ -170,8 +182,13 @@ class Main:Activity(){
             if(shown==0L)detail?.text=if(Tracker.running && Tracker.info.startsWith("Start")) "Ready" else if(Tracker.running)Tracker.info else "Link off"
             else {
                 readout?.text=android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-shown)/1000).coerceAtLeast(0))
-                val last=Tracker.instance?.lastSet?:0L
-                val rest=if(last>0L)" · Rest "+android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-last)/1000).coerceAtLeast(0)) else ""
+                val end=Tracker.instance?.restUntil?:0L
+                val remaining=(end-System.currentTimeMillis()+999)/1000
+                val rest=when {
+                    end==0L -> ""
+                    remaining<=0L -> " · Ready"
+                    else -> " · Rest "+android.text.format.DateUtils.formatElapsedTime(remaining)
+                }
                 detail?.text=Tracker.info.removePrefix("Tracking\n")+"\n"+(Tracker.instance?.sets?.length()?:0)+" sets"+rest
             }
             panel.postDelayed(this,600)
@@ -197,11 +214,65 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  var status="Starting"
  var ready=false
  val prefs by lazy { getSharedPreferences("gym",0) }
- var lastSet=0L
+ var restUntil=0L
+ var restStamp=0L
+ var restSeconds=90
+ private var timer:Job?=null
+ private var lock:PowerManager.WakeLock?=null
+ private fun cancelTimer(){
+    timer?.cancel()
+    timer=null
+    if(lock?.isHeld==true)lock?.release()
+    lock=null
+ }
+ private fun restoreRest(){
+    restUntil=0L
+    restStamp=0L
+    restSeconds=90
+    for(key in listOf("rest","remoteRest")){
+        val event=JSONObject(prefs.getString(key,"{}")!!)
+        if(event.optLong("id")==id)applyRest(event)
+    }
+ }
+ private fun restData()=JSONObject().put("id",id).put("stamp",restStamp)
+    .put("until",restUntil).put("seconds",restSeconds)
+ fun changeRest(seconds:Int,skip:Boolean=false){
+    val stamp=maxOf(System.currentTimeMillis(),restStamp+1)
+    applyRest(JSONObject().put("id",id).put("stamp",stamp)
+        .put("until",if(skip)0L else stamp+seconds*1000L).put("seconds",seconds))
+ }
+ private fun applyRest(event:JSONObject){
+    if(id==0L || event.optLong("id")!=id || event.optLong("stamp")<=restStamp)return
+    cancelTimer()
+    restStamp=event.getLong("stamp")
+    restSeconds=event.optInt("seconds",90).coerceIn(0,180)
+    restUntil=event.optLong("until")
+    prefs.edit().putString("rest",restData().toString()).apply()
+    val remaining=restUntil-System.currentTimeMillis()
+    if(remaining !in 1L..185000L)return
+    val session=id
+    // Keep only the CPU awake during the countdown, even with the display off.
+    lock=getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"MotionOS:Rest")
+        .apply { acquire(remaining+3000L) }
+    timer=scope.launch {
+        delay(remaining)
+        try {
+            if(id==session && desired==session && !stop){
+                getSystemService(Vibrator::class.java).vibrate(
+                    VibrationEffect.createWaveform(longArrayOf(0,160,120,240),-1))
+            }
+        } finally {
+            if(lock?.isHeld==true)lock?.release()
+            lock=null
+        }
+    }
+ }
+
  var sets=org.json.JSONArray()
  fun logSet(n:Int,w:Double,r:Int){
     if(id==0L)return
-    lastSet=System.currentTimeMillis()
+    changeRest(restSeconds,restSeconds==0)
     sets.put(JSONObject().put("n",n).put("w",w).put("r",r).put("key",sets.length()+1))
     persist(false)
  }
@@ -213,7 +284,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  fun persist(done:Boolean){
     val now=System.currentTimeMillis()
     val a=JSONObject().put("id",id).put("sets",sets).put("rev",sets.length()+if(done)2 else 1)
-        .put("time",now).put("status",status).put("peak",peak).put("kcal",kcal)
+        .put("rest",restData()).put("time",now).put("status",status).put("peak",peak).put("kcal",kcal)
     if(done)a.put("end",now)
     prefs.edit().putString("last",a.toString()).putLong("closed",if(done)id else prefs.getLong("closed",0)).apply()
     client.putDataItem(PutDataRequest.create("/log/$id").setData(a.toString().toByteArray()).setUrgent())
@@ -247,8 +318,8 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
                         finishSession("Stopped")
                     } catch(e:Exception){ status="Retrying stop" }
                 } else {
-                    lastSet=0L
                     id=desired
+                    restoreRest()
                     val saved=JSONObject(prefs.getString("last","{}")!!)
                     sets=if(saved.optLong("id")==id)saved.getJSONArray("sets") else org.json.JSONArray()
                     persist(false)
@@ -268,12 +339,22 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     }
  }
  fun finishSession(result:String){
+    cancelTimer()
     status=result
     if(id!=0L){send();persist(true)}
     id=0
     info=result
  }
  fun read(item:DataItem){
+    if(item.uri.path=="/rest"){
+        val event=JSONObject(String(item.data?:return))
+        val prior=JSONObject(prefs.getString("remoteRest","{}")!!)
+        if(event.optLong("stamp")>prior.optLong("stamp")){
+            prefs.edit().putString("remoteRest",event.toString()).apply()
+            applyRest(event)
+        }
+        return
+    }
     if(item.uri.path=="/routine"){
         prefs.edit().putString("routine",String(item.data?:return)).apply()
         return
@@ -293,7 +374,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  fun send(){
     info="$status\n$hr bpm · $kcal kcal"
     val data=JSONObject().put("id",id).put("hr",hr).put("peak",peak).put("kcal",kcal)
-        .put("status",status).put("time",System.currentTimeMillis())
+        .put("status",status).put("time",System.currentTimeMillis()).put("rest",restData())
     client.putDataItem(PutDataRequest.create("/stats").setData(data.toString().toByteArray()).setUrgent())
  }
  override fun onRegistered(){ ready=true }
@@ -309,6 +390,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     if(update.exerciseStateInfo.state.isEnded){ if(desired==id) desired=0; finishSession("Stopped") }
  }
  override fun onDestroy(){
+    cancelTimer()
     instance=null
     running=false
     scope.cancel()
