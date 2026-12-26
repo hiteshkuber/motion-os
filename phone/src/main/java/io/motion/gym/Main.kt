@@ -26,6 +26,10 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         }
         web.loadUrl("file:///android_asset/index.html")
     }
+    @JavascriptInterface fun routine(json:String){
+        client.putDataItem(PutDataRequest.create("/routine").setData(json.toByteArray()).setUrgent())
+            .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
+    }
     @JavascriptInterface fun session(id:Long,active:Boolean){
         client.putDataItem(PutDataRequest.create("/session").setData("$id,$active".toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }

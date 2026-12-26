@@ -8,7 +8,7 @@ section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:wh
 <div class=tabs><button id=train onclick="tab(false)">Train</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
 <small id="state"></small><strong id="clock"></strong><div id="link"></div><button id="toggle"></button></article>
 <section><div>Heart rate<b id="pulse"></b></div><div>Calories<b id="energy"></b></div><div>Total sets<b id="count"></b></div></section>
-<div id="log"></div>
+<div id="plans"></div><div id="log"></div>
 <div class=row><h2>Exercise library</h2><button onclick="createExercise()">＋ Create</button></div>
 <input type=search id="query" placeholder="Search exercises" oninput="library()"><nav id="filters"></nav><div id="list"></div>
 </main><dialog id="modal"></dialog>
@@ -55,6 +55,7 @@ $('energy').textContent=(m?.kcal??'—')+' kcal'
 function total(a){return a.sets.reduce((v,r)=>v+r.w*r.r,0)}
 function rows(a,edit){return a.sets.map((x,i)=>'<div class="row card"><span>'+safe(titleOf(x.n))+'<em>Set '+a.sets.slice(0,i+1).filter(y=>x.n===y.n).length+' · '+x.r+' reps × '+x.w+' kg</em></span>'+(edit?'<button onclick="entry('+x.n+','+i+')">Edit</button>':'')+'</div>').join('')}
 function render(){
+renderPlans()
 if(!$('insights').hidden)analytics()
 tick()
 $('state').textContent=s?'●  SESSION IN PROGRESS':'GYM SESSION'
@@ -67,19 +68,19 @@ function show(title,html){
 $('modal').innerHTML='<div class=row><h2>'+title+'</h2><button onclick="$(\'modal\').close()">✕</button></div>'+html
 if(!$('modal').open)$('modal').showModal()
 }
-function start(){failed=false;s={id:Date.now(),sets:[]};save();window.Phone?.session(s.id,true);render()}
+function start(plan){failed=false;s={id:Date.now(),sets:[],plan};save();window.Phone?.session(s.id,true);render()}
 $('toggle').onclick=()=>s?show('Finish workout?','<p>'+s.sets.length+' sets · '+total(s)+' kg lifted</p><form><button type=button onclick="finish()">Stop Gym & save</button></form>'):start()
 function finish(){s.end=Date.now();data.past.unshift(s);s=null;save();window.Phone?.session(data.past[0].id,false);render();historyView()}
 function historyView(){
-show('History','<div id=summary>'+ (data.past.map((a,i)=>'<details class=card '+(!i?'open':'')+'><summary>'+new Date(a.id).toLocaleString()+'</summary><p>'+duration(a)+' · '+a.sets.length+' sets · '+total(a)+' kg lifted<br>Peak '+(a.m?.peak||'—')+' bpm · '+(a.m?.kcal??'—')+' kcal<br>'+(!window.Phone?'Browser session':a.m?.status==='Stopped'?'Watch stopped':'Watch stop unconfirmed · Check watch')+'</p>'+rows(a,false)+'</details>').join('')||'<p>Completed sessions will appear here.</p>')+'</div>')
+show('History','<div id=summary>'+ (data.past.map((a,i)=>'<details class=card '+(!i?'open':'')+'><summary>'+(a.plan?safe(a.plan.name)+' · ':'')+new Date(a.id).toLocaleString()+'</summary><p>'+duration(a)+' · '+a.sets.length+' sets · '+total(a)+' kg lifted<br>Peak '+(a.m?.peak||'—')+' bpm · '+(a.m?.kcal??'—')+' kcal<br>'+(!window.Phone?'Browser session':a.m?.status==='Stopped'?'Watch stopped':'Watch stop unconfirmed · Check watch')+'</p>'+rows(a,false)+'</details>').join('')||'<p>Completed sessions will appear here.</p>')+'</div>')
 }
 function entry(n,i){
 if(!s)return show(safe(titleOf(n)),'<form><button type=button onclick="start();entry('+n+')">Start Gym to log sets</button></form>')
 let prev=s.sets[i]||s.sets.filter(x=>x.n===n).pop()||data.past.find(a=>a.sets.some(x=>x.n===n))?.sets.filter(x=>x.n===n).pop(),edit=i!==undefined
-show(safe(titleOf(n)),'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+(prev?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
+show(safe(titleOf(n)),'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+((edit?prev.r:s.plan?.steps.find(x=>x.n===n)?.r)||prev?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
 function done(){$('modal').close();save();render()}
 $('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else for(let j=0;j<+f.c.value;j++)s.sets.push({...x});done()}
 if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
 }
-</script><script src="plus.js"></script><script>render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
 </script></html>

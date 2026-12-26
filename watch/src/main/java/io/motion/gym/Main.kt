@@ -99,6 +99,24 @@ class Main:Activity(){
         action("Log exercise"){
             clear()
             action("Back"){home()}
+            val plan=JSONObject(getSharedPreferences("gym",0).getString("routine","{}")!!)
+            if(plan.optLong("id")==shown){
+                val steps=plan.optJSONArray("steps")
+                if(steps!=null){
+                    label(plan.optString("name"))
+                    for(j in 0 until steps.length()){
+                        val step=steps.getJSONObject(j)
+                        val n=step.getInt("n")
+                        val target=step.getInt("r")
+                        val sets=step.getInt("c")
+                        action(exerciseName(n)+"\n$sets × $target reps"){
+                            if(n!=current)weight=0
+                            current=n;reps=target;count=1;editor()
+                        }
+                    }
+                    label("All exercises")
+                }
+            }
             val choices=custom.all.keys.mapNotNull { it.toIntOrNull() }.sortedBy { exerciseName(it) }+names.indices
             choices.forEach { i -> action(exerciseName(i)){
                 if(i!=current){weight=0;reps=10}
@@ -256,6 +274,10 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     info=result
  }
  fun read(item:DataItem){
+    if(item.uri.path=="/routine"){
+        prefs.edit().putString("routine",String(item.data?:return)).apply()
+        return
+    }
     if(item.uri.path?.startsWith("/exercise/")==true){
         val key=item.uri.lastPathSegment?.toIntOrNull()?:return
         getSharedPreferences("custom",0).edit().putString(key.toString(),String(item.data?:return)).apply()

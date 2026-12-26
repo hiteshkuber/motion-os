@@ -1,3 +1,13 @@
 header{margin-bottom:16px}header img{width:38px}.tabs{display:flex;background:#e4e9df;padding:4px;border-radius:24px;margin-bottom:20px}.tabs button{flex:1;background:none;border-radius:22px;padding:11px}.tabs button.on{background:#113126;color:white}button{font-size:14px}
 select{max-width:100%;padding:10px;border:0;border-radius:10px;background:#edf3eb;font:inherit}fieldset{border:0;padding:12px 0}fieldset input{width:auto;accent-color:#317448}fieldset label{display:inline-block;padding:8px;background:#f1f5ee;border-radius:9px;margin:2px}fieldset label:has(:checked){background:#c9f6a5}
 #insights .card{padding:18px;margin:14px 0;border-radius:21px}#insights h3{margin:0 0 10px;font-size:17px}#insights section{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0}#insights section div{overflow-wrap:anywhere}#insights section b{font-size:18px}.heat{overflow:auto;padding-bottom:6px}.grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px}.grid button,.grid span{padding:0;min-width:9px;min-height:9px;aspect-ratio:1;border-radius:2px}.grid button:focus{outline:2px solid #0c2921}.months{display:flex;justify-content:space-between;font-size:10px;color:#597461;margin-bottom:6px}.chart{display:flex;align-items:end;height:108px;gap:4px;overflow:auto;margin-top:12px}.chart button{flex:1;min-width:10px;background:#539e62;padding:0;border-radius:5px 5px 1px 1px}.chart button:last-child,.chart button:focus{background:#133d30}.bar{background:#e9efe6;height:9px;border-radius:9px;margin:6px 0 13px;display:flex;overflow:hidden}.bar div{background:#24704b}.bar div+div{background:#adE875}#insights p{margin-bottom:0}.item span,dialog h2{overflow-wrap:anywhere}#insights select{font-size:14px}#insights .row{flex-wrap:wrap}.card summary{overflow-wrap:anywhere}
+.planList{display:flex;overflow:auto;gap:9px;padding-bottom:8px}
+.planList button{min-width:152px;text-align:left;overflow-wrap:anywhere}
+.planList em{white-space:nowrap;margin-top:8px}
+#plans progress{width:100%;accent-color:#307451;margin-bottom:10px}
+#plans h2{overflow-wrap:anywhere;max-width:65%}
+#plans .card{padding:0 14px}
+#planForm select{width:100%;margin:16px 0 6px}
+#planForm .row button{width:40px;background:#edf3eb}
+#planForm #addStep{background:#edf3eb}
+#planError{color:#993f24}
