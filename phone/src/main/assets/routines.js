@@ -4,8 +4,9 @@ data.plans ??= [
  ['Legs',[9,12,10,13,15]]
 ].map(([name,ids])=>({name,steps:ids.map(n=>({n,c:3,r:10}))}))
 
-let sentPlan,expandedFor
+let expandedFor
 function renderPlans(){
+ syncGuide()
  const box=$('plans')
  if(!s?.plan){
   const collapsed=s&&expandedFor!==s.id
@@ -13,17 +14,7 @@ function renderPlans(){
    data.plans.map((p,i)=>'<button onclick="previewPlan('+i+')"><span class=planIcon>'+motionIcon(p.name)+'</span><b>'+safe(p.name)+'</b><em>'+p.steps.length+' exercises</em></button>').join('')+'</div>'
   return
  }
- const p=s.plan
- if(sentPlan!==s.id){
-  window.Phone?.routine(JSON.stringify({id:s.id,...p}))
-  sentPlan=s.id
- }
- const done=n=>s.sets.filter(x=>x.n===n).length
- const completed=sum(p.steps,x=>Math.min(done(x.n),x.c))
- const target=sum(p.steps,x=>x.c)
- box.innerHTML='<div class=row><h2>'+safe(p.name)+'</h2><b>'+completed+' / '+target+' sets</b></div>'+
- '<progress max="'+target+'" value="'+completed+'"></progress><div class=card>'+
- p.steps.map(x=>'<button class="item row" onclick="entry('+x.n+')"><span>'+safe(titleOf(x.n))+'<em>'+x.r+' reps per set</em></span>'+(done(x.n)>=x.c?'✓ ':'')+done(x.n)+' / '+x.c+'</button>').join('')+'</div>'
+ renderGuide()
 }
 
 function previewPlan(i){
@@ -34,7 +25,7 @@ function previewPlan(i){
  $('usePlan').onclick=()=>{
   $('modal').close()
   if(!s)start(p)
-  else if(!s.plan){s.plan=p;save();render()}
+  else if(!s.plan){s.plan=copyRoutine(p);save();render()}
  }
  $('removePlan').onclick=()=>{
   show('Delete routine?','<p>Completed workouts will stay in History.</p><button id=confirmDelete>Delete</button><button onclick="previewPlan('+i+')">Cancel</button>')

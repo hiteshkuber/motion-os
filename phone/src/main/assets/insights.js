@@ -135,6 +135,7 @@ function overview(r){
  ${a.length?plot('trainingPoint',points,' '+metricNames[metric]):'<p>Log a set and finish a workout to see your trend.</p>'}
  </div>
  <div class=quickStats>${[['Workouts',a.length],['Sets',metrics.Sets(a)],['Gym time',describeMinutes(metrics.Minutes(a))]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>
+ ${awardLink()}
  <div class="card weekly"><div class=row><h3>This week</h3><button onclick="goalPicker()">${trained} / ${goal} days　✎</button></div>
  <div class=weekDays>${current.map((hit,i)=>`<button class="${hit?'hit':''}" onclick="dailyView(${thisWeek+i})" ${thisWeek+i>today?'disabled':''} aria-label="${weekdays[i]} ${hit?'trained':'rest'}"><span>${hit?'✓':new Date(local(thisWeek+i)).getDate()}</span>${weekdays[i]}</button>`).join('')}</div>
  <div class="row streak"><b>${streak} week streak</b><em>Best · ${longest} weeks</em></div></div>

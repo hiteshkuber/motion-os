@@ -4,15 +4,15 @@
 article{position:relative;overflow:hidden;background:#102a22;color:white;border-radius:26px;padding:24px;isolation:isolate}svg{position:absolute;width:62%;height:100%;right:0;top:0;z-index:-1}small{font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#bfe992}strong{display:block;font-size:clamp(44px,9vw,74px);letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:14px 0}#link{font-size:13px;color:#d5e4db;background:#102a22cc;width:fit-content}article button,form button{background:#c9f6a5;color:#142b1d;width:100%;margin-top:22px;padding:16px;font-size:17px}
 section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:white;border-radius:18px;padding:16px 10px;color:#626d66;font-size:13px}section b{display:block;color:#19261f;font-size:21px;margin-top:7px}h2{letter-spacing:-.8px;font-size:23px;margin:22px 0 14px}nav{overflow:auto;justify-content:start;scrollbar-width:none;padding:12px 0}nav button{border-radius:24px;font-size:14px;padding:10px 16px}.on{background:#18392d;color:white}input{width:100%;border:1px solid #dee3db;min-width:0}#list,.card{background:white;border-radius:18px;padding:0 16px}.item{width:100%;text-align:left;padding:16px 0;border-radius:0;border-bottom:1px solid #eee}.item:last-child{border:none}.item span{flex:1}em,p{color:#69736d;font-size:13px;font-style:normal;font-weight:400;line-height:1.5}em{display:block;margin-top:3px}.item b{background:#edf5e8;border-radius:12px;padding:9px;color:#28563d;font-size:18px}dialog{width:min(94%,440px);padding:22px;border:0;border-radius:24px;color:inherit}dialog::backdrop{background:#061e18aa}dialog h2{margin:8px 0}label{flex:1;min-width:0;font-size:13px}label input{margin-top:7px;padding:12px 6px;font-size:20px;text-align:center}.card{padding:14px;margin-bottom:8px}summary{cursor:pointer;font-weight:bold}
 </style>
-<link rel=stylesheet href="plus.css"><link rel=stylesheet href="health.css"><link rel=stylesheet href="journal.css"><link rel=stylesheet href="insights.css"><link rel=stylesheet href="motion.css"><header><b class=row><img width=42 src=mark.svg alt="">Motion OS</b><button onclick="historyView()">History</button></header>
-<div class=tabs aria-label="Main navigation" role=navigation><button id=train onclick="tab(false)">Train</button><button id=recover onclick="openRecovery()">Recovery</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=recovery hidden></main><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg><img class="buddy" src="buddy.svg" alt="">
+<link rel=stylesheet href="plus.css"><link rel=stylesheet href="health.css"><link rel=stylesheet href="journal.css"><link rel=stylesheet href="insights.css"><link rel=stylesheet href="motion.css"><link rel=stylesheet href="smart.css"><header><b class=row><img width=42 src=mark.svg alt="">Motion OS</b><button onclick="historyView()">History</button></header>
+<div class=tabs aria-label="Main navigation" role=navigation><button id=train onclick="tab(false)">Train</button><button id=recover onclick="openRecovery()">Recovery</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=recovery hidden></main><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg><div id="buddyState" role="img" hidden></div><img class="buddy" src="buddy.svg" alt="">
 <small id="state"></small><strong id="clock"></strong><div id="link"></div><button id="toggle"></button></article>
 <section id=liveMetrics><div>Heart rate<b id="pulse"></b></div><div>Calories<b id="energy"></b></div><div>Total sets<b id="count"></b></div></section>
 <div class=card id=restPanel hidden>
  <div class=row><b id=restClock></b>
  <button id=restSkip hidden>Skip</button>
  <select id=restSeconds aria-label="Rest after each set">
-  <option value=0>Off</option><option value=30>30 sec</option><option value=60>1 min</option>
+  <option id=autoRest value="-1">Auto</option><option value=0>Off</option><option value=30>30 sec</option><option value=60>1 min</option>
   <option value=90>90 sec</option><option value=120>2 min</option><option value=180>3 min</option>
  </select></div>
  <progress id=restBar hidden></progress>
@@ -42,12 +42,16 @@ if(m.sets){
  if(!m.end)receiveRest(m.rest)
  if(a.rev>=m.rev)return
  a.rev=m.rev
+ if(m.plan?.steps?.length&&(!a.plan||(m.plan.version||0)>(a.plan.version||0))){
+  a.plan=copyRoutine(m.plan)
+  if($('adjustRows')||$('swapWith'))$('modal').close()
+ }
  for(const x of m.sets)if(!a.seen?.includes(x.key)){
    a.sets.push(x);(a.seen??=[]).push(x.key)
  }
  if(m.end){
   a.end=a.end||m.end
-  const {bpm,sets,...summary}=m
+  const {bpm,sets,plan,...summary}=m
   if(Array.isArray(bpm))a.bpm=bpm
   a.m=summary
   if(a===s){data.past.unshift(s);s=null;window.Phone?.session(a.id,false,a.end)}
@@ -59,9 +63,11 @@ if(m.sets){
 }
 receiveRest(m.rest)
 let a=[s,...data.past].find(x=>x?.id===m.id);if(a&&(!a.m||m.time>a.m.time)&&!(a.end&&a.m?.status==="Stopped")){a.m=m;save();tick();refreshJournal(m.id)}}
-function syncError(){failed=true;tick()}
+function syncError(){failed=true;guideSent='';bookSent='';tick()}
 function tick(){
 renderRest()
+guideTime()
+updateBuddy()
 let m=s?.m,fresh=m&&Date.now()-m.time<12000&&m.status==='Tracking'
 $('clock').textContent=s?duration(s):'Ready to train?'
 $('link').textContent=!window.Phone?'Browser preview · Watch unavailable':failed?'Sync failed · Check watch':!s?'Open Motion OS on your watch first.':fresh?'● Galaxy Watch8 · Tracking':m?.status==='Tracking'?'Watch disconnected · Check watch':m?.status||'Waiting for Galaxy Watch8'
@@ -71,6 +77,7 @@ $('energy').textContent=(m?.kcal??'—')+' kcal'
 function total(a){return a.sets.reduce((v,r)=>v+r.w*r.r,0)}
 function rows(a,edit){return a.sets.map((x,i)=>'<div class="row card"><span>'+safe(titleOf(x.n))+'<em>Set '+a.sets.slice(0,i+1).filter(y=>x.n===y.n).length+' · '+x.r+' reps × '+x.w+' kg</em></span>'+(edit?'<button onclick="entry('+x.n+','+i+')">Edit</button>':'')+'</div>').join('')}
 function render(){
+refreshBuddy()
 trainingLayout()
 if(!$('recovery').hidden)drawRecovery()
 renderPlans()
@@ -87,7 +94,7 @@ function show(title,html){
 $('modal').innerHTML='<div class=row><h2>'+title+'</h2><button aria-label="Close" onclick="$(\'modal\').close()">✕</button></div>'+html
 if(!$('modal').open)$('modal').showModal()
 }
-function start(plan){failed=false;s={id:Date.now(),sets:[],plan};save();window.Phone?.session(s.id,true,0);render()}
+function start(plan){failed=false;s={id:Date.now(),sets:[],plan:plan?copyRoutine(plan):undefined};save();window.Phone?.session(s.id,true,0);render()}
 $('toggle').onclick=()=>s?show('Finish workout?','<p>'+s.sets.length+' sets · '+total(s)+' kg lifted</p><form><button type=button onclick="finish()">Stop Gym & save</button></form>'):start()
 function finish(){
  const id=s.id
@@ -101,14 +108,15 @@ function finish(){
  render()
  review(id)
 }
-function entry(n,i){
+function entry(n,i,planned=false){
 if(!s)return show(safe(titleOf(n)),'<form><button type=button onclick="start();entry('+n+')">Start Gym to log sets</button></form>')
+const openedFor=s.id
 let prev=s.sets[i]||s.sets.filter(x=>x.n===n).pop()||data.past.find(a=>a.sets.some(x=>x.n===n))?.sets.filter(x=>x.n===n).pop(),edit=i!==undefined
-show(safe(titleOf(n)),'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+((edit?prev.r:s.plan?.steps.find(x=>x.n===n)?.r)||prev?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
+show(safe(titleOf(n)),'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+((planned&&s.plan?.steps.find(x=>x.n===n)?.r)||prev?.r||s.plan?.steps.find(x=>x.n===n)?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
 if(!edit)offerProgression(n)
 function done(){$('modal').close();save();render()}
-$('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else {for(let j=0;j<+f.c.value;j++)s.sets.push({...x});updateRest(s.rest?.seconds??90,true)}done()}
-if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
+$('f').onsubmit=e=>{e.preventDefault();if(s?.id!==openedFor)return $('modal').close();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]={...s.sets[i],...x};else addSets(x,+f.c.value);done()}
+if(edit)$('del').onclick=()=>{if(s?.id!==openedFor)return $('modal').close();s.sets.splice(i,1);done()}
 }
-</script><script src="plus.js"></script><script src="training.js"></script><script src="sessionPulse.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script src="journal.js"></script><script src="insights.js"></script><script src="recap.js"></script><script>render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script src="training.js"></script><script src="sessionPulse.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="guide.js"></script><script src="awards.js"></script><script src="routines.js"></script><script src="journal.js"></script><script src="insights.js"></script><script src="recap.js"></script><script>render();setInterval(tick,1000)
 </script></html>

@@ -71,8 +71,8 @@ function review(id){
  const status=window.Phone&&a.m?.status!=='Stopped'?'<p>Watch stop unconfirmed. Check your watch.</p>':''
  journalPage('<div id=summary><div class="row reviewHeading"><h1>'+safe(sessionName(a))+'</h1><button id=editWorkout>Edit</button></div>'+
   '<em>'+journalDate(id)+'</em><div class=recap><small>WORKOUT TIME</small><strong>'+duration(a)+'</strong>'+
-  '<div class=row><span>'+groups.size+' exercises</span><span>'+a.sets.length+' sets</span><span>'+volume(a)+' kg</span></div></div>'+
-  workoutPulseCard(a,pulse)+status+
+  '<div class=row><span>'+groups.size+(groups.size===1?' exercise':' exercises')+'</span><span>'+a.sets.length+(a.sets.length===1?' set':' sets')+'</span><span>'+volume(a)+' kg</span></div></div>'+
+  awardMoment(a)+workoutPulseCard(a,pulse)+status+
   (a.note?'<p class=journalNote>'+safe(a.note)+'</p>':'')+'<h3>Exercises</h3>'+(details||'<p>No sets logged. Tap Edit to add a set.</p>')+
   '<button id=deleteWorkout class=danger>Delete session</button></div>','‹ History')
  bindWorkoutPulse(pulse)

@@ -4,6 +4,7 @@ function toggleLibrary(){
  $('libraryToggle').setAttribute('aria-expanded',String(!$('browserList').hidden))
 }
 function trainingLayout(){
+ $('training').classList.toggle('guided',!!s?.plan)
  $('liveMetrics').hidden=!s
  $('training').classList.toggle('idle',!s)
  if(s?.id!==lastSession){

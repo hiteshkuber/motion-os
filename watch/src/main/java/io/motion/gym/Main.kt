@@ -54,11 +54,14 @@ class Main:Activity(){
     val callback=backAction
     if(callback==null)super.onBackPressed() else callback()
  }
- fun clear(){ backAction=null;panel.removeAllViews();scroll.scrollTo(0,0) }
+ var homeVersion=-1L
+ var onHome=false
+ var guided=false
+ fun clear(){ onHome=false;backAction=null;panel.removeAllViews();scroll.scrollTo(0,0) }
  fun action(title:String,click:()->Unit){
     panel.addView(Button(this).apply{
         text=title;isAllCaps=false;textSize=14f
-        pill(title in listOf("Start Gym","Log exercise","Log sets","Finish & save"))
+        pill(title.startsWith("Log ·") || title=="Set weight & log" || title in listOf("Start Gym","Log exercise","Log sets","Finish & save"))
         if(title=="Stop Gym")setTextColor(0xffffbca6.toInt())
         setOnClickListener { click() }
     },android.widget.LinearLayout.LayoutParams(-1,-2).apply { topMargin=(7*dp).toInt() })
@@ -81,6 +84,9 @@ class Main:Activity(){
     pickerBack=null
     clear()
     shown=Tracker.id
+    onHome=true
+    guided=false
+    homeVersion=Tracker.instance?.guideVersion?:0L
     if(shown==0L)panel.addView(android.widget.ImageView(this).apply {
         setImageResource(R.drawable.motion)
         clipToOutline=true
@@ -93,6 +99,7 @@ class Main:Activity(){
             if(perms.any { checkSelfPermission(it)!=0 }) enable()
             else startForegroundService(Intent(this,Tracker::class.java).setAction("start"))
         }
+        action("Routines"){chooseRoutine()}
         action("Last workout"){
             val prefs=getSharedPreferences("gym",0)
             val a=JSONObject(prefs.getString("last","{}")!!)
@@ -113,13 +120,28 @@ class Main:Activity(){
         }
         action("Disconnect"){stopService(service);finish()}
     } else {
+        val plan=getSharedPreferences("gym",0).planFor(shown)
+        if(plan!=null){
+            // Keep the primary logging action near the center of a round display.
+            guided=true
+            readout?.textSize=14f
+            readout?.text="Workout"
+            panel.removeView(detail)
+            guidedHome(plan)
+            panel.addView(detail,-1,-2)
+        }
         action("Log exercise"){musclePicker()}
+        if(plan==null)action("Routines"){chooseRoutine()}
         action("Repeat last set"){Tracker.instance?.repeatLast()}
         action("Rest timer"){
             clear()
             backAction={home()}
-            action("Skip rest"){Tracker.instance?.let { it.changeRest(it.restSeconds,true) };home()}
+            action("Skip rest"){Tracker.instance?.let { it.changeRest(it.restSeconds,true,it.restAuto) };home()}
             label("Rest after sets")
+            if(plan!=null)action("Auto by exercise"){
+                Tracker.instance?.let { it.changeRest(it.restSeconds,true,true) }
+                home()
+            }
             for(seconds in listOf(30,60,90,120,180,0)){
                 action(if(seconds==0)"Off" else "$seconds sec"){
                     Tracker.instance?.let { it.changeRest(seconds,seconds==0 || it.restUntil<=System.currentTimeMillis()) }
@@ -209,16 +231,22 @@ class Main:Activity(){
     panel.post(object:Runnable{
         override fun run(){
             if(isDestroyed)return
-            if(shown!=Tracker.id)home()
+            if(shown!=Tracker.id || (shown!=0L && onHome && homeVersion!=(Tracker.instance?.guideVersion?:0L)))home()
             if(shown==0L)detail?.text=if(Tracker.running && Tracker.info.startsWith("Start")) "Ready" else if(Tracker.running)Tracker.info else "Link off"
             else {
-                readout?.text=android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-shown)/1000).coerceAtLeast(0))
+                val elapsed=android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-shown)/1000).coerceAtLeast(0))
                 val end=Tracker.instance?.restUntil?:0L
                 val remaining=(end-System.currentTimeMillis()+999)/1000
                 val rest=when {
                     end==0L -> ""
                     remaining<=0L -> " · Ready"
                     else -> " · Rest "+android.text.format.DateUtils.formatElapsedTime(remaining)
+                }
+                readout?.text=when {
+                    !guided -> elapsed
+                    remaining>0 -> "Rest "+android.text.format.DateUtils.formatElapsedTime(remaining)
+                    Tracker.info.startsWith("Tracking") -> elapsed+" · "+Tracker.info.substringAfter("\n").substringBefore(" ·")
+                    else -> elapsed
                 }
                 detail?.text=Tracker.info.removePrefix("Tracking\n")+"\n"+(Tracker.instance?.sets?.length()?:0)+" sets"+rest
             }
@@ -256,6 +284,9 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  var restUntil=0L
  var restStamp=0L
  var restSeconds=90
+ var restAuto=true
+ var guideVersion=0L
+ private var startingPlan:JSONObject?=null
  private var timer:Job?=null
  private var lock:PowerManager.WakeLock?=null
  private fun cancelTimer(){
@@ -268,22 +299,25 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     restUntil=0L
     restStamp=0L
     restSeconds=90
+    restAuto=true
     for(key in listOf("rest","remoteRest")){
         val event=JSONObject(prefs.getString(key,"{}")!!)
         if(event.optLong("id")==id)applyRest(event)
     }
  }
  private fun restData()=JSONObject().put("id",id).put("stamp",restStamp)
-    .put("until",restUntil).put("seconds",restSeconds)
- fun changeRest(seconds:Int,skip:Boolean=false){
+    .put("until",restUntil).put("seconds",restSeconds).put("auto",restAuto)
+ fun changeRest(seconds:Int,skip:Boolean=false,auto:Boolean=false){
     val stamp=maxOf(System.currentTimeMillis(),restStamp+1)
     applyRest(JSONObject().put("id",id).put("stamp",stamp)
-        .put("until",if(skip)0L else stamp+seconds*1000L).put("seconds",seconds))
+        .put("auto",auto).put("until",if(skip)0L else stamp+seconds*1000L).put("seconds",seconds))
  }
  private fun applyRest(event:JSONObject){
     if(id==0L || event.optLong("id")!=id || event.optLong("stamp")<=restStamp)return
     cancelTimer()
     restStamp=event.getLong("stamp")
+    restAuto=event.optBoolean("auto",false)
+    guideVersion++
     restSeconds=event.optInt("seconds",90).coerceIn(0,180)
     restUntil=event.optLong("until")
     prefs.edit().putString("rest",restData().toString()).apply()
@@ -311,8 +345,10 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  var sets=org.json.JSONArray()
  fun logSet(n:Int,w:Double,r:Int){
     if(id==0L)return
-    changeRest(restSeconds,restSeconds==0)
     sets.put(JSONObject().put("n",n).put("w",w).put("r",r).put("key",sets.length()+1))
+    val guide=prefs.planFor(id)?.let { Guide(it,sets) }
+    val seconds=if(restAuto && guide!=null)guide.steps.find { it.getInt("n")==n }?.optInt("rest",90)?:90 else restSeconds
+    changeRest(seconds,seconds==0 || (restAuto && guide!=null && guide.queue.isEmpty()),restAuto)
     persist(false)
  }
  fun repeatLast(){
@@ -323,8 +359,12 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  fun persist(done:Boolean){
     if(prefs.getLong("discard",0)==id)return
     val now=System.currentTimeMillis()
-    val a=JSONObject().put("id",id).put("sets",sets).put("rev",sets.length()+if(done)2 else 1)
+    val old=JSONObject(prefs.getString("last","{}")!!)
+    val rev=if(old.optLong("id")==id)old.optLong("rev")+1 else 1L
+    val a=JSONObject().put("id",id).put("sets",sets).put("rev",rev)
         .put("rest",restData()).put("time",now).put("status",status).put("peak",peak).put("kcal",kcal)
+    prefs.planFor(id)?.let { a.put("plan",Guide(it,sets).summary()) }
+    guideVersion++
     if(done){
         val end=if(stopAt in id..now)stopAt else now
         a.put("end",end)
@@ -336,7 +376,10 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     client.putDataItem(PutDataRequest.create("/log/$id").setData(a.toString().toByteArray()).setUrgent())
  }
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
-    if(intent?.action=="start" && id==0L) desired=System.currentTimeMillis()
+    if(intent?.action=="start" && id==0L){
+        desired=System.currentTimeMillis()
+        startingPlan=intent.getStringExtra("plan")?.let { JSONObject(it).put("id",desired).put("version",desired) }
+    }
     return START_STICKY
  }
  override fun onBind(i:Intent?)=null
@@ -365,6 +408,8 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
                     } catch(e:Exception){ status="Retrying stop" }
                 } else {
                     id=desired
+                    startingPlan?.takeIf { it.optLong("id")==id }?.let { prefs.acceptGuide(it) }
+                    startingPlan=null
                     restoreRest()
                     val saved=JSONObject(prefs.getString("last","{}")!!)
                     sets=if(saved.optLong("id")==id)saved.getJSONArray("sets") else org.json.JSONArray()
@@ -441,8 +486,12 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
         }
         return
     }
+    if(item.uri.path=="/guidebook"){
+        prefs.edit().putString("guidebook",String(item.data?:return)).apply()
+        return
+    }
     if(item.uri.path=="/routine"){
-        prefs.edit().putString("routine",String(item.data?:return)).apply()
+        if(prefs.acceptGuide(JSONObject(String(item.data?:return))))guideVersion++
         return
     }
     if(item.uri.path?.startsWith("/exercise/")==true){

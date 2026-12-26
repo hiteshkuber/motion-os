@@ -23,3 +23,14 @@ For a device check, start a workout from each device in turn. Log a few sets and
 ## Prototype limits
 
 Use one session at a time. Starting independent sessions on both devices while offline can create separate histories. Watch history displays the latest workout locally. The phone stores full history in the app's WebView local storage. Data is local to the apps and paired-device sync storage. Clearing app data can lose records. No Samsung Health export. Sensor availability depends on the device. Calories are estimates. No medical use. Verify start, sensor updates, stop and offline sync on hardware before relying on these builds.
+
+## 013 + 017 · Guided routines and achievements
+
+Update both apps using the same signing key as before. Open the phone and watch together and let routines sync. Choose a routine on the phone or under Routines on the watch. Once synced, the watch can start a cached routine away from the phone. Watch-only starts use the most recently synced phone history for previous performance and suggestions.
+
+- The guide counts logged sets and advances to the next unfinished movement. Check the weight and reps before tapping Log. If there is no prior set, enter the first one. A routine's target reps can differ from the last performance. Progression suggestions are optional.
+- Adjust changes this session only. Reorder, skip, restore or replace movements. Replacement keeps past sets in the log and uses the remaining set target, with a minimum of one. Avoid changing the order on both devices while disconnected. The latest routine revision wins on reconnect.
+- Automatic rest defaults to 120 seconds for heavier compound lifts, 60 seconds for accessory work and 90 seconds otherwise. Choose a fixed timer or Off to override it. Finish time assumes 45 seconds per planned set plus rests. Finish the workout explicitly to stop tracking.
+- Open Analytics → Overview → Achievements or tap the buddy on a completed workout. The eight badges use saved sessions with sets, including earlier workouts. A week starts on Monday. Time-based badges use the local start hour. Rest days change the buddy only. Edits and deletions recalculate progress.
+
+Run `node tests/guided.cjs` to check session progress, rest estimates, mixed-device set counts, revisions and badges. On hardware, log the first set from the phone and the second from the watch, disconnect for the third, then reconnect and confirm each set appears once. Check a watch-only routine too.

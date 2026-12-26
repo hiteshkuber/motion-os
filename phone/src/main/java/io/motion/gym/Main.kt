@@ -64,6 +64,15 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         client.putDataItem(PutDataRequest.create("/rest").setData(json.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
+    @JavascriptInterface fun guidebook(json:String){
+        val bytes=json.toByteArray()
+        if(bytes.size>99000){
+            web.post { android.widget.Toast.makeText(this,"Too many routines to sync. Start the routine on your phone.",0).show() }
+            return
+        }
+        client.putDataItem(PutDataRequest.create("/guidebook").setData(bytes).setUrgent())
+            .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
+    }
     @JavascriptInterface fun routine(json:String){
         client.putDataItem(PutDataRequest.create("/routine").setData(json.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
