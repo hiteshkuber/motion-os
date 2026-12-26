@@ -1,0 +1,66 @@
+// From the repository root, run node tests/insights.cjs. No phone or browser required.
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const vm=require('node:vm')
+const asset=name=>fs.readFileSync('phone/src/main/assets/'+name,'utf8')
+const html=asset('index.html'),plus=asset('plus.js')
+const context=vm.createContext({data:{custom:[{id:1001,primary:['Lats','Upper back','Biceps'],secondary:['Chest']}]}})
+const run=code=>vm.runInContext(code,context)
+run(html.slice(html.indexOf('const groups='),html.indexOf('let data=')))
+run(html.slice(html.indexOf('function total('),html.indexOf('function rows(')))
+run(plus.slice(0,plus.indexOf('data.custom.forEach(publish)')))
+run(plus.slice(plus.indexOf('const date='),plus.indexOf('let muscleKey=')))
+run(asset('insights.js'))
+const {day,local,weekStart,trainingReport,trendBuckets,regionCounts}=run('({day,local,weekStart,trainingReport,trendBuckets,regionCounts})')
+const today=day(new Date(2025,2,10)) // Monday after the US DST change.
+function session(offset,hour,...weights){
+ const stamp=new Date(local(today+offset))
+ stamp.setHours(hour)
+ return {id:+stamp,end:+stamp+3600000,sets:weights.map(w=>({n:0,w,r:5}))}
+}
+assert.equal(weekStart(today),today)
+assert.equal(day(local(today-1)),today-1)
+const morning=session(0,6,55,60,57.5)
+const evening=session(0,18,60)
+const sunday=session(-1,17,0)
+const baseline=session(-7,7,50)
+const older=session(-14,8,40)
+const history=[evening,baseline,sunday,morning,older,session(1,12,100),session(0,8),{...session(0,9,100),end:null}]
+const report=trainingReport(history,today,7)
+assert.equal(report.selected.length,3)
+assert.equal(report.previous.length,1)
+assert.equal(report.previous[0],baseline)
+assert.equal(report.ranking[0][1],3)
+assert.equal(report.days.size,4)
+assert.equal(report.streak,3)
+assert.equal(report.longest,3)
+assert.equal(report.schedule[7][0],morning)
+assert.equal(report.schedule[21][0],evening)
+assert.equal(report.schedule[20][0],sunday)
+assert.equal(report.prs.length,1)
+assert.equal(report.prs[0].old,50)
+assert.equal(report.prs[0].w,60)
+assert.equal(report.prs[0].id,morning.id)
+assert.equal(trendBuckets(report,'Volume (kg)').at(-1)[1],1162.5)
+assert.equal(trendBuckets(report,'Peak bpm').at(-1)[1],null)
+evening.m={peak:157}
+assert.equal(trendBuckets(report,'Peak bpm').at(-1)[1],157)
+const lifetime=trainingReport(history,today,0)
+assert.equal(lifetime.records.length,3)
+assert.equal(lifetime.prs.length,2)
+assert.equal(lifetime.previous.length,0)
+assert.equal(trainingReport([sunday],today,7).records.length,0)
+assert.equal(trainingReport([sunday],today,7).streak,1)
+assert.equal(trainingReport([older],today,7).streak,0)
+assert.equal(trainingReport([],today,0).first,today)
+// Editing and deleting an old session must recompute later records.
+baseline.sets[0].w=70
+assert.equal(trainingReport(history,today,7).prs.length,0)
+assert.equal(trainingReport(history.filter(a=>a!==baseline),today,7).prs[0].old,40)
+for(const span of [7,28,84,365,0]){
+ const r=trainingReport(history,today,span)
+ assert.equal(trendBuckets(r,'Workouts').reduce((total,p)=>total+p[1],0),r.selected.length)
+}
+// Two primary muscles in the same region count once. Secondary muscles are excluded.
+assert.deepEqual(Array.from(regionCounts([{n:1001}])),[0,1,0,0,1,0])
+console.log('Analytics windows, streaks, records, workout times and regional totals passed')

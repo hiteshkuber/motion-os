@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
 <application android:icon="@mipmap/icon" android:label="Motion OS" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="io.motion.gym.recaps" android:exported="false" android:grantUriPermissions="true">
+        <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/recaps"/>
+    </provider>
 
 <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

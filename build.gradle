@@ -8,14 +8,14 @@ subprojects {
  android {
   namespace 'io.motion.gym'
   compileSdk 35
-  defaultConfig { applicationId 'io.motion.gym'; minSdk 30; targetSdk 35; versionCode 11; versionName '1.10' }
+  defaultConfig { applicationId 'io.motion.gym'; minSdk 30; targetSdk 35; versionCode 12; versionName '1.11' }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget='17' }
  }
  dependencies {
   implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+  implementation 'androidx.core:core:1.7.0'
   if(project.name=='watch'){
-   implementation 'androidx.core:core:1.7.0'
    implementation 'androidx.health:health-services-client:1.0.0'
    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0'
    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'

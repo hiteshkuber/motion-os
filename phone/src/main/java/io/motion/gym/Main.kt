@@ -9,6 +9,30 @@ import org.json.JSONObject
 class Main : Activity(), DataClient.OnDataChangedListener {
     private val client by lazy { Wearable.getDataClient(this) }
     private lateinit var web: WebView
+    @JavascriptInterface fun shareRecap(encoded:String){
+        // This bridge runs on the WebView worker thread. Only expose generated PNGs.
+        try {
+            require(encoded.length in 1..4000000)
+            val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT)
+            val options=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,options)
+            require(options.outMimeType=="image/png" && options.outWidth==1080 && options.outHeight==1350)
+            val dir=java.io.File(cacheDir,"recaps").apply { mkdirs() }
+            dir.listFiles()?.filter { it.lastModified()<System.currentTimeMillis()-86400000 }?.forEach { it.delete() }
+            val image=java.io.File.createTempFile("motion-", ".png",dir)
+            image.writeBytes(bytes)
+            val uri=androidx.core.content.FileProvider.getUriForFile(this,"io.motion.gym.recaps",image)
+            val share=android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type="image/png"
+                putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                clipData=android.content.ClipData.newUri(contentResolver,"Motion OS",uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runOnUiThread { if(!isFinishing)startActivity(android.content.Intent.createChooser(share,"Share recap")) }
+        }catch(e:Exception){
+            runOnUiThread { android.widget.Toast.makeText(this,"Could not prepare recap",0).show() }
+        }
+    }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         web = WebView(this)
