@@ -34,6 +34,7 @@ function createExercise(){
  }
 }
 function tab(stats){
+ $('recovery').hidden=true;$('recover').classList.remove('on')
  $('training').hidden=stats;$('insights').hidden=!stats
  $('stats').classList.toggle('on',stats);$('train').classList.toggle('on',!stats)
  if(stats)analytics()

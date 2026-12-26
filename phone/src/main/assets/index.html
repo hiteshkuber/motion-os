@@ -5,7 +5,7 @@ article{position:relative;overflow:hidden;background:#102a22;color:white;border-
 section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:white;border-radius:18px;padding:16px 10px;color:#626d66;font-size:13px}section b{display:block;color:#19261f;font-size:21px;margin-top:7px}h2{letter-spacing:-.8px;font-size:23px;margin:22px 0 14px}nav{overflow:auto;justify-content:start;scrollbar-width:none;padding:12px 0}nav button{border-radius:24px;font-size:14px;padding:10px 16px}.on{background:#18392d;color:white}input{width:100%;border:1px solid #dee3db;min-width:0}#list,.card{background:white;border-radius:18px;padding:0 16px}.item{width:100%;text-align:left;padding:16px 0;border-radius:0;border-bottom:1px solid #eee}.item:last-child{border:none}.item span{flex:1}em,p{color:#69736d;font-size:13px;font-style:normal;font-weight:400;line-height:1.5}em{display:block;margin-top:3px}.item b{background:#edf5e8;border-radius:12px;padding:9px;color:#28563d;font-size:18px}dialog{width:min(94%,440px);padding:22px;border:0;border-radius:24px;color:inherit}dialog::backdrop{background:#061e18aa}dialog h2{margin:8px 0}label{flex:1;min-width:0;font-size:13px}label input{margin-top:7px;padding:12px 6px;font-size:20px;text-align:center}.card{padding:14px;margin-bottom:8px}summary{cursor:pointer;font-weight:bold}
 </style>
 <link rel=stylesheet href="plus.css"><header><b class=row><img width=42 src=mark.svg alt="">Motion OS</b><button onclick="historyView()">History</button></header>
-<div class=tabs><button id=train onclick="tab(false)">Train</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
+<div class=tabs><button id=train onclick="tab(false)">Train</button><button id=recover onclick="openRecovery()">Recovery</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=recovery hidden></main><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
 <small id="state"></small><strong id="clock"></strong><div id="link"></div><button id="toggle"></button></article>
 <section><div>Heart rate<b id="pulse"></b></div><div>Calories<b id="energy"></b></div><div>Total sets<b id="count"></b></div></section>
 <div class=card id=restPanel hidden>
@@ -67,6 +67,7 @@ $('energy').textContent=(m?.kcal??'—')+' kcal'
 function total(a){return a.sets.reduce((v,r)=>v+r.w*r.r,0)}
 function rows(a,edit){return a.sets.map((x,i)=>'<div class="row card"><span>'+safe(titleOf(x.n))+'<em>Set '+a.sets.slice(0,i+1).filter(y=>x.n===y.n).length+' · '+x.r+' reps × '+x.w+' kg</em></span>'+(edit?'<button onclick="entry('+x.n+','+i+')">Edit</button>':'')+'</div>').join('')}
 function render(){
+if(!$('recovery').hidden)drawRecovery()
 renderPlans()
 syncSuggestions()
 if(!$('insights').hidden)analytics()
@@ -96,5 +97,5 @@ function done(){$('modal').close();save();render()}
 $('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else {for(let j=0;j<+f.c.value;j++)s.sets.push({...x});updateRest(s.rest?.seconds??90,true)}done()}
 if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
 }
-</script><script src="plus.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
 </script></html>

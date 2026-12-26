@@ -19,3 +19,15 @@ select{max-width:100%;padding:10px;border:0;border-radius:10px;background:#edf3e
 #progression em{font-size:11px;letter-spacing:.6px;color:#36634a}
 #progression p{margin:6px 0 10px;color:#45594b}
 #progression button{background:#143d2f;color:#e5ffd5;width:100%}
+.tabs button{padding:11px 4px}
+#recovery .card{padding:16px;margin:12px 0}
+.figures,.legend{display:flex;justify-content:space-evenly;text-align:center;color:#54675c;font-size:12px}
+.figures>div{width:45%;max-width:165px}
+.figures svg{position:static;width:100%;height:auto;display:block;margin-bottom:6px}
+#recovery [data-muscle]{cursor:pointer}
+#recovery path[data-muscle]:hover{stroke:#143d2f}
+.legend{margin-top:16px;gap:9px;flex-wrap:wrap}
+#recovery span{display:inline-block;flex:none;border-radius:50%;width:10px;height:10px;margin-right:5px}
+#recovery .focus button{padding:9px;margin:2px;background:#edf5ef}
+#recovery .item em{margin-left:auto}
+#recovery p{margin:8px 0}
