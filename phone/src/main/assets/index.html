@@ -4,14 +4,14 @@
 article{position:relative;overflow:hidden;background:#102a22;color:white;border-radius:26px;padding:24px;isolation:isolate}svg{position:absolute;width:62%;height:100%;right:0;top:0;z-index:-1}small{font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#bfe992}strong{display:block;font-size:clamp(44px,9vw,74px);letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:14px 0}#link{font-size:13px;color:#d5e4db;background:#102a22cc;width:fit-content}article button,form button{background:#c2fb73;color:#142b1d;width:100%;margin-top:22px;padding:16px;font-size:17px}
 section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:white;border-radius:18px;padding:16px 10px;color:#626d66;font-size:13px}section b{display:block;color:#19261f;font-size:21px;margin-top:7px}h2{letter-spacing:-.8px;font-size:23px;margin:22px 0 14px}nav{overflow:auto;justify-content:start;scrollbar-width:none;padding:12px 0}nav button{border-radius:24px;font-size:14px;padding:10px 16px}.on{background:#18392d;color:white}input{width:100%;border:1px solid #dee3db;min-width:0}#list,.card{background:white;border-radius:18px;padding:0 16px}.item{width:100%;text-align:left;padding:16px 0;border-radius:0;border-bottom:1px solid #eee}.item:last-child{border:none}.item span{flex:1}em,p{color:#69736d;font-size:13px;font-style:normal;font-weight:400;line-height:1.5}em{display:block;margin-top:3px}.item b{background:#edf5e8;border-radius:12px;padding:9px;color:#28563d;font-size:18px}dialog{width:min(94%,440px);padding:22px;border:0;border-radius:24px;color:inherit}dialog::backdrop{background:#061e18aa}dialog h2{margin:8px 0}label{flex:1;min-width:0;font-size:13px}label input{margin-top:7px;padding:12px 6px;font-size:20px;text-align:center}.card{padding:14px;margin-bottom:8px}summary{cursor:pointer;font-weight:bold}
 </style>
-<header><b><i></i>Motion OS</b><button onclick="historyView()">↺ &nbsp;History</button></header>
-<article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
+<link rel=stylesheet href="plus.css"><header><b class=row><img width=42 src=mark.png>Motion OS</b><button onclick="historyView()">↺ &nbsp;History</button></header>
+<div class=tabs><button id=train onclick="tab(false)">Train</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
 <small id="state"></small><strong id="clock"></strong><div id="link"></div><button id="toggle"></button></article>
 <section><div>Heart rate<b id="pulse"></b></div><div>Calories<b id="energy"></b></div><div>Total sets<b id="count"></b></div></section>
 <div id="log"></div>
-<h2>Exercise library</h2>
+<div class=row><h2>Exercise library</h2><button onclick="createExercise()">＋ Create</button></div>
 <input type=search id="query" placeholder="Search exercises" oninput="library()"><nav id="filters"></nav><div id="list"></div>
-<dialog id="modal"></dialog>
+</main><dialog id="modal"></dialog>
 <script>
 const $=id=>document.getElementById(id)
 for(let i=0;i<45;i++)$('wave').innerHTML+='<path fill="none" stroke="#b5fc70" opacity="'+(.18+i*.011)+'" d="M0 '+(220+i*3)+' C140 '+(260-i*7)+' 160 '+(-120+i*10)+' 320 '+(80+i*2)+'"/>'
@@ -53,20 +53,15 @@ $('pulse').textContent=(fresh&&m.hr||'—')+' bpm'
 $('energy').textContent=(m?.kcal??'—')+' kcal'
 }
 function total(a){return a.sets.reduce((v,r)=>v+r.w*r.r,0)}
-function rows(a,edit){return a.sets.map((x,i)=>'<div class="row card"><span>'+names[x.n]+'<em>Set '+a.sets.slice(0,i+1).filter(y=>x.n===y.n).length+' · '+x.r+' reps × '+x.w+' kg</em></span>'+(edit?'<button onclick="entry('+x.n+','+i+')">Edit</button>':'')+'</div>').join('')}
+function rows(a,edit){return a.sets.map((x,i)=>'<div class="row card"><span>'+safe(titleOf(x.n))+'<em>Set '+a.sets.slice(0,i+1).filter(y=>x.n===y.n).length+' · '+x.r+' reps × '+x.w+' kg</em></span>'+(edit?'<button onclick="entry('+x.n+','+i+')">Edit</button>':'')+'</div>').join('')}
 function render(){
+if(!$('insights').hidden)analytics()
 tick()
 $('state').textContent=s?'●  SESSION IN PROGRESS':'GYM SESSION'
 $('toggle').textContent=s?'■   Stop Gym':'▶   Start Gym'
 $('count').textContent=s?.sets.length||0
 $('log').innerHTML=s?.sets.length?'<h2>Workout log</h2>'+rows(s,true):''
 library()
-}
-function library(){
-$('filters').innerHTML=['All',...Object.keys(groups)].map(g=>'<button class="'+(filter===g?'on':'')+'" onclick="filter=this.textContent;library()">'+g+'</button>').join('')
-$('list').innerHTML=names.map((n,i)=>{
-let g=Object.keys(groups).find(k=>groups[k].includes(n))
-return (filter==='All'||g===filter)&&n.toLowerCase().includes($('query').value.trim().toLowerCase())?'<button class="row item" onclick="entry('+i+')"><span>'+n+'<em>'+g+'</em></span><b>＋</b></button>':''}).join('')||'<p>No matching exercises</p>'
 }
 function show(title,html){
 $('modal').innerHTML='<div class=row><h2>'+title+'</h2><button onclick="$(\'modal\').close()">✕</button></div>'+html
@@ -79,12 +74,12 @@ function historyView(){
 show('History','<div id=summary>'+ (data.past.map((a,i)=>'<details class=card '+(!i?'open':'')+'><summary>'+new Date(a.id).toLocaleString()+'</summary><p>'+duration(a)+' · '+a.sets.length+' sets · '+total(a)+' kg lifted<br>Peak '+(a.m?.peak||'—')+' bpm · '+(a.m?.kcal??'—')+' kcal<br>'+(!window.Phone?'Browser session':a.m?.status==='Stopped'?'Watch stopped':'Watch stop unconfirmed · Check watch')+'</p>'+rows(a,false)+'</details>').join('')||'<p>Completed sessions will appear here.</p>')+'</div>')
 }
 function entry(n,i){
-if(!s)return show(names[n],'<form><button type=button onclick="start();entry('+n+')">Start Gym to log sets</button></form>')
-let prev=s.sets[i]||s.sets.filter(x=>x.n===n).pop(),edit=i!==undefined
-show(names[n],'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+(prev?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
+if(!s)return show(safe(titleOf(n)),'<form><button type=button onclick="start();entry('+n+')">Start Gym to log sets</button></form>')
+let prev=s.sets[i]||s.sets.filter(x=>x.n===n).pop()||data.past.find(a=>a.sets.some(x=>x.n===n))?.sets.filter(x=>x.n===n).pop(),edit=i!==undefined
+show(safe(titleOf(n)),'<p>Use 0 kg for bodyweight exercises.</p><form id=f><div class=row><label>Weight (kg)<input name=w required type=number min=0 max=2000 step=.01 value="'+(prev?.w??0)+'"></label><label>Reps<input name=r required type=number min=1 max=999 value="'+(prev?.r||10)+'"></label><label>Sets<input name=c required type=number min=1 max=50 value=1 '+(edit?'readonly':'')+'></label></div><button>'+(edit?'Save changes':'Log sets')+'</button></form>'+(edit?'<button id=del>Delete set</button>':''))
 function done(){$('modal').close();save();render()}
 $('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else for(let j=0;j<+f.c.value;j++)s.sets.push({...x});done()}
 if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
 }
-render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script>render();setInterval(tick,1000)
 </script></html>

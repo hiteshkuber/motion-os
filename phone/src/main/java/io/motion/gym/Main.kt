@@ -30,6 +30,11 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         client.putDataItem(PutDataRequest.create("/session").setData("$id,$active".toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
+    @JavascriptInterface fun exercise(key:Int,name:String){
+        if(key<1000 || name.length !in 1..48)return
+        client.putDataItem(PutDataRequest.create("/exercise/$key").setData(name.toByteArray()).setUrgent())
+            .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
+    }
     fun read(item:DataItem){
         if(item.uri.path=="/stats" || item.uri.path?.startsWith("/log/")==true) item.data?.let {
             web.evaluateJavascript("window.receive && receive(JSON.parse("+JSONObject.quote(String(it))+"))",null)

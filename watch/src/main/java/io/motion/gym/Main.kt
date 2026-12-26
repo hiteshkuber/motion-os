@@ -22,25 +22,45 @@ class Main:Activity(){
     if(perms.all { checkSelfPermission(it)==0 }) enable()
  }
  val names=listOf("Bench Press","Incline Dumbbell Press","Cable Fly","Push-Up","Deadlift","Lat Pulldown","Seated Row","Pull-Up","Barbell Row","Squat","Leg Press","Lunge","Romanian Deadlift","Leg Curl","Leg Extension","Calf Raise","Hip Thrust","Overhead Press","Lateral Raise","Face Pull","Biceps Curl","Hammer Curl","Triceps Pushdown","Dip","Crunch","Leg Raise","Russian Twist")
+ val custom by lazy { getSharedPreferences("custom",0) }
+ fun exerciseName(n:Int)=names.getOrNull(n)?:custom.getString(n.toString(),"Custom exercise")!!
+ val dp get()=resources.displayMetrics.density
+ val lime=0xffc2fb73.toInt()
+ val forest=0xff102a22.toInt()
+ fun Button.pill(primary:Boolean=false){
+    isAllCaps=false
+    stateListAnimator=null
+    typeface=android.graphics.Typeface.create("sans-serif-medium",0)
+    setTextColor(if(primary)forest else 0xffe9f5e7.toInt())
+    val shape=android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius=60*dp
+        setColor(if(primary)lime else 0xff19372e.toInt())
+    }
+    background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4493cd78),shape,null)
+    minHeight=(42*dp).toInt()
+    setPadding((6*dp).toInt(),0,(6*dp).toInt(),0)
+ }
  val panel by lazy { android.widget.LinearLayout(this).apply {
     orientation=1
     gravity=17
     val d=resources.displayMetrics.widthPixels
-    setPadding(d/7,d/5,d/7,d/5)
+    setPadding(d/8,d/6,d/8,d/4)
  }}
- val scroll by lazy { android.widget.ScrollView(this).apply { addView(panel) } }
+ val scroll by lazy { android.widget.ScrollView(this).apply { setBackgroundColor(0xff081a15.toInt());isVerticalScrollBarEnabled=false;addView(panel) } }
  fun clear(){ panel.removeAllViews();scroll.scrollTo(0,0) }
  fun action(title:String,click:()->Unit){
     panel.addView(Button(this).apply{
         text=title;isAllCaps=false;textSize=14f
-        setTextColor(0xffccff78.toInt())
+        pill(title in listOf("Start Gym","Log exercise","Log sets","Finish & save"))
+        if(title=="Stop Gym")setTextColor(0xffffbca6.toInt())
         setOnClickListener { click() }
-    },-1,-2)
+    },android.widget.LinearLayout.LayoutParams(-1,-2).apply { topMargin=(5*dp).toInt() })
  }
  fun label(title:String)=android.widget.TextView(this).apply {
-    text=title;gravity=17;textSize=15f;panel.addView(this,-1,-2)
+    text=title;gravity=17;textSize=14f;setTextColor(0xffdeefda.toInt());panel.addView(this,-1,-2)
  }
  var readout:android.widget.TextView?=null
+ var detail:android.widget.TextView?=null
  var shown=-1L
  var current=0
  var weight=0
@@ -49,7 +69,13 @@ class Main:Activity(){
  fun home(){
     clear()
     shown=Tracker.id
-    readout=label("Motion OS")
+    if(shown==0L)panel.addView(android.widget.ImageView(this).apply {
+        setImageResource(R.drawable.mark)
+        clipToOutline=true
+        background=android.graphics.drawable.GradientDrawable().apply {cornerRadius=15*dp;setColor(forest)}
+    },(42*dp).toInt(),(42*dp).toInt())
+    readout=label("Motion OS").apply {textSize=22f;setTextColor(lime);typeface=android.graphics.Typeface.DEFAULT_BOLD}
+    detail=label("").apply {textSize=12f}
     if(shown==0L){
         action("Start Gym"){
             if(perms.any { checkSelfPermission(it)!=0 }) enable()
@@ -63,7 +89,7 @@ class Main:Activity(){
             a.optJSONArray("sets")?.let { list ->
                 for(i in 0 until list.length()){
                     val x=list.getJSONObject(i)
-                    label(names[x.getInt("n")]+"\n"+x.getInt("r")+" × "+x.getDouble("w")+" kg")
+                    label(exerciseName(x.getInt("n"))+"\n"+x.getInt("r")+" × "+x.getDouble("w")+" kg")
                 }
             }
             action("Back"){home()}
@@ -73,7 +99,8 @@ class Main:Activity(){
         action("Log exercise"){
             clear()
             action("Back"){home()}
-            names.forEachIndexed { i,name -> action(name){
+            val choices=custom.all.keys.mapNotNull { it.toIntOrNull() }.sortedBy { exerciseName(it) }+names.indices
+            choices.forEach { i -> action(exerciseName(i)){
                 if(i!=current){weight=0;reps=10}
                 current=i;count=1;editor()
             }}
@@ -88,14 +115,14 @@ class Main:Activity(){
  }
  fun editor(){
     clear()
-    label(names[current])
+    label(exerciseName(current))
     fun step(title:String,change:(Int)->String){
         val line=android.widget.LinearLayout(this)
         panel.addView(line,-1,-2)
         val value=android.widget.TextView(this).apply {gravity=17;text=change(0)+title}
         fun adjust(sign:String,n:Int){
             line.addView(Button(this).apply{
-                text=sign;setPadding(0,0,0,0)
+                pill();text=sign;setPadding(0,0,0,0)
                 setOnClickListener {value.text=change(n)+title}
                 setOnLongClickListener {value.text=change(n*10)+title;true}
             },android.widget.LinearLayout.LayoutParams(0,-2,1f))
@@ -115,14 +142,20 @@ class Main:Activity(){
  }
  override fun onCreate(b:Bundle?){
     super.onCreate(b)
+    window.statusBarColor=0xff081a15.toInt()
     setContentView(scroll)
     enable()
     panel.post(object:Runnable{
         override fun run(){
             if(isDestroyed)return
             if(shown!=Tracker.id)home()
-            if(shown==0L)readout?.text="Motion OS\n"+Tracker.info
-            else readout?.text=android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-shown)/1000).coerceAtLeast(0))+"\n"+Tracker.info+"\n"+(Tracker.instance?.sets?.length()?:0)+" watch sets"
+            if(shown==0L)detail?.text=if(Tracker.running && Tracker.info.startsWith("Start")) "Ready" else if(Tracker.running)Tracker.info else "Link off"
+            else {
+                readout?.text=android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-shown)/1000).coerceAtLeast(0))
+                val last=Tracker.instance?.lastSet?:0L
+                val rest=if(last>0L)" · Rest "+android.text.format.DateUtils.formatElapsedTime(((System.currentTimeMillis()-last)/1000).coerceAtLeast(0)) else ""
+                detail?.text=Tracker.info.removePrefix("Tracking\n")+"\n"+(Tracker.instance?.sets?.length()?:0)+" sets"+rest
+            }
             panel.postDelayed(this,600)
         }
     })
@@ -146,9 +179,11 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  var status="Starting"
  var ready=false
  val prefs by lazy { getSharedPreferences("gym",0) }
+ var lastSet=0L
  var sets=org.json.JSONArray()
  fun logSet(n:Int,w:Double,r:Int){
     if(id==0L)return
+    lastSet=System.currentTimeMillis()
     sets.put(JSONObject().put("n",n).put("w",w).put("r",r).put("key",sets.length()+1))
     persist(false)
  }
@@ -194,6 +229,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
                         finishSession("Stopped")
                     } catch(e:Exception){ status="Retrying stop" }
                 } else {
+                    lastSet=0L
                     id=desired
                     val saved=JSONObject(prefs.getString("last","{}")!!)
                     sets=if(saved.optLong("id")==id)saved.getJSONArray("sets") else org.json.JSONArray()
@@ -220,6 +256,11 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     info=result
  }
  fun read(item:DataItem){
+    if(item.uri.path?.startsWith("/exercise/")==true){
+        val key=item.uri.lastPathSegment?.toIntOrNull()?:return
+        getSharedPreferences("custom",0).edit().putString(key.toString(),String(item.data?:return)).apply()
+        return
+    }
     if(item.uri.path!="/session")return
     val parts=String(item.data?:return).split(",")
     val key=parts.first().toLongOrNull()?:return
