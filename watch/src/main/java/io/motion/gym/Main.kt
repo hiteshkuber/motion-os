@@ -25,7 +25,7 @@ class Main:Activity(){
  val custom by lazy { getSharedPreferences("custom",0) }
  fun exerciseName(n:Int)=names.getOrNull(n)?:custom.getString(n.toString(),"Custom exercise")!!
  val dp get()=resources.displayMetrics.density
- val lime=0xffc2fb73.toInt()
+ val lime=0xffc9f6a5.toInt()
  val forest=0xff102a22.toInt()
  fun Button.pill(primary:Boolean=false){
     isAllCaps=false
@@ -70,10 +70,10 @@ class Main:Activity(){
     clear()
     shown=Tracker.id
     if(shown==0L)panel.addView(android.widget.ImageView(this).apply {
-        setImageResource(R.drawable.mark)
+        setImageResource(R.drawable.motion)
         clipToOutline=true
         background=android.graphics.drawable.GradientDrawable().apply {cornerRadius=15*dp;setColor(forest)}
-    },(42*dp).toInt(),(42*dp).toInt())
+    },(48*dp).toInt(),(48*dp).toInt())
     readout=label("Motion OS").apply {textSize=22f;setTextColor(lime);typeface=android.graphics.Typeface.DEFAULT_BOLD}
     detail=label("").apply {textSize=12f}
     if(shown==0L){

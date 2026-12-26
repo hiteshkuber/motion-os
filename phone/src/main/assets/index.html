@@ -1,10 +1,10 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Motion OS</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:880px;background:#f4f5f0;color:#17221d;padding:22px 5% 60px;font:15px Arial,sans-serif}button,input{font:inherit;color:inherit;border:0;border-radius:14px;padding:13px;background:white;cursor:pointer}button{font-weight:600}button:active{transform:scale(.98)}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:32px;font-size:22px;letter-spacing:-1px}i{display:inline-block;transform:skew(-22deg);width:7px;height:19px;background:#183d2e;box-shadow:10px 0 #438056,20px 0 #83c94c;margin:0 28px 0 4px}header button{font-size:14px;border:1px solid #ddd;border-radius:30px}
-article{position:relative;overflow:hidden;background:#102a22;color:white;border-radius:26px;padding:24px;isolation:isolate}svg{position:absolute;width:62%;height:100%;right:0;top:0;z-index:-1}small{font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#bfe992}strong{display:block;font-size:clamp(44px,9vw,74px);letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:14px 0}#link{font-size:13px;color:#d5e4db;background:#102a22cc;width:fit-content}article button,form button{background:#c2fb73;color:#142b1d;width:100%;margin-top:22px;padding:16px;font-size:17px}
+*{box-sizing:border-box}body{margin:auto;max-width:880px;background:#f6f8f5;color:#17221d;padding:22px 5% 60px;font:15px Arial,sans-serif}button,input{font:inherit;color:inherit;border:0;border-radius:14px;padding:13px;background:white;cursor:pointer}button{font-weight:600}button:active{transform:scale(.98)}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:32px;font-size:22px;letter-spacing:-1px}i{display:inline-block;transform:skew(-22deg);width:7px;height:19px;background:#183d2e;box-shadow:10px 0 #438056,20px 0 #83c94c;margin:0 28px 0 4px}header button{font-size:14px;border:1px solid #ddd;border-radius:30px}
+article{position:relative;overflow:hidden;background:#102a22;color:white;border-radius:26px;padding:24px;isolation:isolate}svg{position:absolute;width:62%;height:100%;right:0;top:0;z-index:-1}small{font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#bfe992}strong{display:block;font-size:clamp(44px,9vw,74px);letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:14px 0}#link{font-size:13px;color:#d5e4db;background:#102a22cc;width:fit-content}article button,form button{background:#c9f6a5;color:#142b1d;width:100%;margin-top:22px;padding:16px;font-size:17px}
 section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:white;border-radius:18px;padding:16px 10px;color:#626d66;font-size:13px}section b{display:block;color:#19261f;font-size:21px;margin-top:7px}h2{letter-spacing:-.8px;font-size:23px;margin:22px 0 14px}nav{overflow:auto;justify-content:start;scrollbar-width:none;padding:12px 0}nav button{border-radius:24px;font-size:14px;padding:10px 16px}.on{background:#18392d;color:white}input{width:100%;border:1px solid #dee3db;min-width:0}#list,.card{background:white;border-radius:18px;padding:0 16px}.item{width:100%;text-align:left;padding:16px 0;border-radius:0;border-bottom:1px solid #eee}.item:last-child{border:none}.item span{flex:1}em,p{color:#69736d;font-size:13px;font-style:normal;font-weight:400;line-height:1.5}em{display:block;margin-top:3px}.item b{background:#edf5e8;border-radius:12px;padding:9px;color:#28563d;font-size:18px}dialog{width:min(94%,440px);padding:22px;border:0;border-radius:24px;color:inherit}dialog::backdrop{background:#061e18aa}dialog h2{margin:8px 0}label{flex:1;min-width:0;font-size:13px}label input{margin-top:7px;padding:12px 6px;font-size:20px;text-align:center}.card{padding:14px;margin-bottom:8px}summary{cursor:pointer;font-weight:bold}
 </style>
-<link rel=stylesheet href="plus.css"><header><b class=row><img width=42 src=mark.png>Motion OS</b><button onclick="historyView()">↺ &nbsp;History</button></header>
+<link rel=stylesheet href="plus.css"><header><b class=row><img width=42 src=mark.svg alt="">Motion OS</b><button onclick="historyView()">History</button></header>
 <div class=tabs><button id=train onclick="tab(false)">Train</button><button id=stats onclick="tab(true)">Analytics</button></div><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
 <small id="state"></small><strong id="clock"></strong><div id="link"></div><button id="toggle"></button></article>
 <section><div>Heart rate<b id="pulse"></b></div><div>Calories<b id="energy"></b></div><div>Total sets<b id="count"></b></div></section>
@@ -14,7 +14,7 @@ section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:wh
 </main><dialog id="modal"></dialog>
 <script>
 const $=id=>document.getElementById(id)
-for(let i=0;i<45;i++)$('wave').innerHTML+='<path fill="none" stroke="#b5fc70" opacity="'+(.18+i*.011)+'" d="M0 '+(220+i*3)+' C140 '+(260-i*7)+' 160 '+(-120+i*10)+' 320 '+(80+i*2)+'"/>'
+for(let i=0;i<7;i++)$('wave').innerHTML+='<path fill="none" stroke="#c9f6a5" opacity="'+(.14+i*.025)+'" d="M0 '+(240+i*5)+' C140 '+(230-i*6)+' 160 '+(-30+i*18)+' 320 '+(42+i*14)+'"/>'
 const groups={Chest:['Bench Press','Incline Dumbbell Press','Cable Fly','Push-Up'],Back:['Deadlift','Lat Pulldown','Seated Row','Pull-Up','Barbell Row'],Legs:['Squat','Leg Press','Lunge','Romanian Deadlift','Leg Curl','Leg Extension','Calf Raise','Hip Thrust'],Shoulders:['Overhead Press','Lateral Raise','Face Pull'],Arms:['Biceps Curl','Hammer Curl','Triceps Pushdown','Dip'],Core:['Crunch','Leg Raise','Russian Twist']}
 const names=Object.values(groups).flat()
 let data=JSON.parse(localStorage.motion||'{"past":[]}'),s=data.live,filter='All',failed=false
@@ -58,7 +58,7 @@ function render(){
 if(!$('insights').hidden)analytics()
 tick()
 $('state').textContent=s?'●  SESSION IN PROGRESS':'GYM SESSION'
-$('toggle').textContent=s?'■   Stop Gym':'▶   Start Gym'
+$('toggle').textContent=s?'Stop Gym':'Start Gym'
 $('count').textContent=s?.sets.length||0
 $('log').innerHTML=s?.sets.length?'<h2>Workout log</h2>'+rows(s,true):''
 library()
