@@ -68,8 +68,9 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         client.putDataItem(PutDataRequest.create("/routine").setData(json.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
-    @JavascriptInterface fun session(id:Long,active:Boolean){
-        client.putDataItem(PutDataRequest.create("/session").setData("$id,$active".toByteArray()).setUrgent())
+    @JavascriptInterface fun session(id:Long,active:Boolean,stoppedAt:Long){
+        val command=if(active)"$id,true" else "$id,$stoppedAt,false"
+        client.putDataItem(PutDataRequest.create("/session").setData(command.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
     @JavascriptInterface fun review(id:Long,json:String){
@@ -85,9 +86,6 @@ class Main : Activity(), DataClient.OnDataChangedListener {
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
     fun read(item:DataItem){
-        if(item.uri.path?.startsWith("/well/")==true) item.data?.let {
-            web.evaluateJavascript("window.dailyUpdate && dailyUpdate(JSON.parse("+JSONObject.quote(String(it))+"))",null)
-        }
         if(item.uri.path=="/stats" || item.uri.path?.startsWith("/log/")==true) item.data?.let {
             web.evaluateJavascript("window.receive && receive(JSON.parse("+JSONObject.quote(String(it))+"))",null)
         }

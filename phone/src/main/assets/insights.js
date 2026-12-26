@@ -129,7 +129,7 @@ function overview(r){
  const points=trendBuckets(r,metric)
  const chartLabel=range===7?'Daily':range===28?'2-day trend':range===84?'Weekly':range===365?'4-week trend':'All time'
  return `<div class=trendHero>
- <div class=row><select aria-label="Training metric" onchange="metric=this.value;analytics()">${options(metrics,metric)}</select><small>${chartLabel}</small></div>
+ <div class=row><select aria-label="Training metric" onchange="metric=this.value;analytics()">${options(Object.fromEntries(Object.entries(metrics).filter(([k])=>k!=='Peak bpm')),metric)}</select><small>${chartLabel}</small></div>
  <div class=bigResult>${sensor&&!amount?'—':fmt(amount)} <span>${metricNames[metric]}</span></div>
  <div class=delta>${sensor?'Available watch readings':range?compareText(amount,prior):'Since your first workout'}</div>
  ${a.length?plot('trainingPoint',points,' '+metricNames[metric]):'<p>Log a set and finish a workout to see your trend.</p>'}

@@ -37,8 +37,9 @@ class Main:Activity(){
         setColor(if(primary)lime else 0xff19372e.toInt())
     }
     background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4493cd78),shape,null)
-    minHeight=(42*dp).toInt()
-    setPadding((6*dp).toInt(),0,(6*dp).toInt(),0)
+    minHeight=(44*dp).toInt()
+    includeFontPadding=false
+    setPadding((8*dp).toInt(),(8*dp).toInt(),(8*dp).toInt(),(8*dp).toInt())
  }
  val panel by lazy { android.widget.LinearLayout(this).apply {
     orientation=1
@@ -60,10 +61,13 @@ class Main:Activity(){
         pill(title in listOf("Start Gym","Log exercise","Log sets","Finish & save"))
         if(title=="Stop Gym")setTextColor(0xffffbca6.toInt())
         setOnClickListener { click() }
-    },android.widget.LinearLayout.LayoutParams(-1,-2).apply { topMargin=(5*dp).toInt() })
+    },android.widget.LinearLayout.LayoutParams(-1,-2).apply { topMargin=(7*dp).toInt() })
  }
  fun label(title:String)=android.widget.TextView(this).apply {
-    text=title;gravity=17;textSize=14f;setTextColor(0xffdeefda.toInt());panel.addView(this,-1,-2)
+    text=title;gravity=17;textSize=14f;setTextColor(0xffdeefda.toInt())
+    includeFontPadding=false
+    setPadding(0,(3*dp).toInt(),0,(3*dp).toInt())
+    panel.addView(this,-1,-2)
  }
  var readout:android.widget.TextView?=null
  var detail:android.widget.TextView?=null
@@ -82,20 +86,23 @@ class Main:Activity(){
         clipToOutline=true
         background=android.graphics.drawable.GradientDrawable().apply {cornerRadius=15*dp;setColor(forest)}
     },(48*dp).toInt(),(48*dp).toInt())
-    readout=label("Motion OS").apply {textSize=22f;setTextColor(lime);typeface=android.graphics.Typeface.DEFAULT_BOLD}
+    readout=label("Motion OS").apply {textSize=if(shown==0L)21f else 26f;letterSpacing=-.03f;setTextColor(lime);typeface=android.graphics.Typeface.DEFAULT_BOLD}
     detail=label("").apply {textSize=12f}
     if(shown==0L){
         action("Start Gym"){
             if(perms.any { checkSelfPermission(it)!=0 }) enable()
             else startForegroundService(Intent(this,Tracker::class.java).setAction("start"))
         }
-        if(dailyPrefs().contains("bedtime"))action("Wake up"){sleepMenu()}
-        action("Health"){healthMenu()}
         action("Last workout"){
             val prefs=getSharedPreferences("gym",0)
             val a=JSONObject(prefs.getString("last","{}")!!)
             clear()
-            label(if(a.has("end")) java.util.Date(a.getLong("id")).toString() else "No workouts yet")
+            backAction={home()}
+            label("Last workout").setTextColor(lime)
+            if(a.has("end")){
+                label(java.text.SimpleDateFormat("EEE, MMM d · HH:mm",java.util.Locale.getDefault()).format(java.util.Date(a.getLong("id")))).textSize=12f
+                lastPulse(a)
+            }else label("No workouts yet")
             a.optJSONArray("sets")?.let { list ->
                 for(i in 0 until list.length()){
                     val x=list.getJSONObject(i)
@@ -110,6 +117,7 @@ class Main:Activity(){
         action("Repeat last set"){Tracker.instance?.repeatLast()}
         action("Rest timer"){
             clear()
+            backAction={home()}
             action("Skip rest"){Tracker.instance?.let { it.changeRest(it.restSeconds,true) };home()}
             label("Rest after sets")
             for(seconds in listOf(30,60,90,120,180,0)){
@@ -122,7 +130,9 @@ class Main:Activity(){
         }
         action("Stop Gym"){
             clear()
-            action("Finish & save"){Tracker.stop=true;home()}
+            backAction={home()}
+            label("Finish workout?")
+            action("Finish & save"){Tracker.instance?.requestStop();home()}
             action("Continue"){home()}
         }
     }
@@ -157,8 +167,8 @@ class Main:Activity(){
     if(showTip)suggestion()
     fun step(title:String,change:(Int)->String){
         val line=android.widget.LinearLayout(this)
-        panel.addView(line,-1,-2)
-        val value=android.widget.TextView(this).apply {gravity=17;text=change(0)+title}
+        panel.addView(line,android.widget.LinearLayout.LayoutParams(-1,-2).apply { topMargin=(5*dp).toInt() })
+        val value=android.widget.TextView(this).apply {gravity=17;text=change(0)+title;setTextColor(lime);textSize=14f}
         fun adjust(sign:String,n:Int){
             line.addView(Button(this).apply{
                 pill();text=sign;setPadding(0,0,0,0)
@@ -183,7 +193,18 @@ class Main:Activity(){
     super.onCreate(b)
     window.statusBarColor=0xff081a15.toInt()
     setContentView(scroll)
-    if(Daily.enabled(this))Daily.configure(this,true)
+    // Retire the old passive registration on upgrade. Keep historical data.
+    val daily=dailyPrefs()
+    if(!daily.getBoolean("workoutOnly",false)){
+        daily.edit().putBoolean("enabled",false).putBoolean("pulseEnabled",false)
+            .putBoolean("autoSleep",false).apply()
+        runCatching {
+            val cleared=HealthServices.getClient(this).passiveMonitoringClient.clearPassiveListenerServiceAsync()
+            cleared.addListener({
+                runCatching { cleared.get() }.onSuccess { daily.edit().putBoolean("workoutOnly",true).apply() }
+            },mainExecutor)
+        }
+    }
     enable()
     panel.post(object:Runnable{
         override fun run(){
@@ -218,6 +239,13 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  val client by lazy { Wearable.getDataClient(this) }
  val health by lazy { HealthServices.getClient(this).exerciseClient }
  var desired=0L
+ private var stopAt=0L
+ fun requestStop(){
+    if(id==0L)return
+    stopAt=System.currentTimeMillis()
+    stop=true
+ }
+ private var trace:SessionPulse?=null
  var pulseTime=0L
  var hr=0
  var kcal=0
@@ -297,7 +325,13 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     val now=System.currentTimeMillis()
     val a=JSONObject().put("id",id).put("sets",sets).put("rev",sets.length()+if(done)2 else 1)
         .put("rest",restData()).put("time",now).put("status",status).put("peak",peak).put("kcal",kcal)
-    if(done)a.put("end",now)
+    if(done){
+        val end=if(stopAt in id..now)stopAt else now
+        a.put("end",end)
+        // Send the trace once, never with individual set or live stats messages.
+        trace?.let { a.put("bpm",it.values) }
+        if(a.toString().toByteArray().size>100000)a.remove("bpm")
+    }
     prefs.edit().putString("last",a.toString()).putLong("closed",if(done)id else prefs.getLong("closed",0)).apply()
     client.putDataItem(PutDataRequest.create("/log/$id").setData(a.toString().toByteArray()).setUrgent())
  }
@@ -334,8 +368,11 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
                     restoreRest()
                     val saved=JSONObject(prefs.getString("last","{}")!!)
                     sets=if(saved.optLong("id")==id)saved.getJSONArray("sets") else org.json.JSONArray()
+                    pulseTime=0L;hr=0
+                    kcal=if(saved.optLong("id")==id)saved.optInt("kcal") else 0
+                    peak=if(saved.optLong("id")==id)saved.optInt("peak") else 0
+                    trace=SessionPulse(prefs,id)
                     persist(false)
-                    pulseTime=0L;hr=0; kcal=0; peak=0
                     try {
                         val config=ExerciseConfig.builder(ExerciseType.STRENGTH_TRAINING)
                             .setDataTypes(setOf(DataType.HEART_RATE_BPM,DataType.CALORIES_TOTAL))
@@ -353,7 +390,17 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  fun finishSession(result:String){
     cancelTimer()
     status=result
-    if(id!=0L){send();persist(true)}
+    if(id!=0L){
+        if(stopAt>=id){
+            val sampledPeak=trace?.trim(stopAt)?:0
+            peak=if(pulseTime>stopAt)sampledPeak else maxOf(peak,sampledPeak)
+        }
+        send()
+        persist(true)
+    }
+    stopAt=0L
+    trace=null
+    prefs.edit().remove("pulseBuffer").apply()
     id=0
     info=result
  }
@@ -407,6 +454,9 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     val parts=String(item.data?:return).split(",")
     val key=parts.first().toLongOrNull()?:return
     if(key<prefs.getLong("closed",0) || key<desired || (key==prefs.getLong("closed",0) && parts.last()=="true"))return
+    if(parts.last()=="false" && key==id){
+        stopAt=parts.getOrNull(1)?.toLongOrNull()?:System.currentTimeMillis()
+    }
     desired=if(parts.last()=="true" && System.currentTimeMillis()-key<86400000) key else 0
  }
  override fun onDataChanged(events:DataEventBuffer){ events.forEach { read(it.dataItem) } }
@@ -428,10 +478,8 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     update.latestMetrics.getData(DataType.HEART_RATE_BPM).sortedBy { it.timeDurationFromBoot }.forEach {
         val bpm=it.pulseValue()?:return@forEach
         val time=it.getTimeInstant(boot).toEpochMilli()
-        if(time<id-2000 || time<=pulseTime)return@forEach
-        if(time/60000!=pulseTime/60000){
-            Daily.update(this,watchDay(time)){row->recordPulse(row,time,bpm,true)}
-        }
+        if(time<id || time<=pulseTime || stop || desired!=id)return@forEach
+        trace?.add(time,bpm)
         pulseTime=time
         hr=bpm; peak=maxOf(hr,peak)
     }

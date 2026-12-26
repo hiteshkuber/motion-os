@@ -1,3 +1,5 @@
+> **Paused in 012.** Daily activity, sleep, and background heart rate are disabled. The following notes describe earlier builds. Open the new watch app once after upgrading to clear any old passive registration. Earlier data is left in place. See README.md for workout tracking.
+
 # Motion OS health checks
 
 Install the matching phone and watch builds from the same signing key. Keep app data when updating. The watch uses Wear OS Health Services. Samsung Health and Health Connect are optional and neither is read by this project.

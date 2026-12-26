@@ -1,17 +1,3 @@
-let lastSession
-function toggleLibrary(){
- $('browserList').hidden=!$('browserList').hidden
- $('libraryToggle').setAttribute('aria-expanded',String(!$('browserList').hidden))
-}
-function trainingLayout(){
- $('liveMetrics').hidden=!s
- $('training').classList.toggle('idle',!s)
- if(s?.id!==lastSession){
-  lastSession=s?.id
-  $('browserList').hidden=!s
- }
- $('libraryToggle').setAttribute('aria-expanded',String(!$('browserList').hidden))
-}
 const healthPages=new Map()
 const snapshots=JSON.parse(localStorage.getItem('motion.days')||'{}')
 const dayKey=t=>{

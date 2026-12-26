@@ -48,7 +48,7 @@ function listWorkouts(){
   if(q&&![sessionName(a),...exercises].some(name=>name.toLowerCase().includes(q)))continue
   const month=new Date(a.id).toLocaleDateString(undefined,{month:'long',year:'numeric'})
   if(month!==group){group=month;out+='<h3>'+month+'</h3>'}
-  out+='<button class="workoutCard" onclick="review('+a.id+')"><em>'+journalDate(a.id)+'</em><div class=row><b>'+safe(sessionName(a))+'</b><span>›</span></div><p>'+safe(exercises.slice(0,2).join(' · '))+(exercises.length>2?' +'+(exercises.length-2):'')+'</p><div class="row miniStats"><span>'+duration(a)+'</span><span>'+a.sets.length+' sets</span><span>'+volume(a)+' kg</span></div></button>'
+  out+='<button class="workoutCard" onclick="review('+a.id+')"><div class="row historyDate"><em>'+journalDate(a.id)+'</em>'+pulseThumbnail(a)+'</div><div class=row><b>'+safe(sessionName(a))+'</b><span>›</span></div><p>'+safe(exercises.slice(0,2).join(' · '))+(exercises.length>2?' +'+(exercises.length-2):'')+'</p><div class="row miniStats"><span>'+duration(a)+'</span><span>'+a.sets.length+' sets</span><span>'+volume(a)+' kg</span></div></button>'
  }
  $('workouts').innerHTML=out||'<p>'+(q?'No matching sessions.':'Your completed workouts will appear here.')+'</p>'
 }
@@ -67,13 +67,15 @@ function review(id){
   details+='<div class=liftCard><div class=row><b>'+safe(titleOf(n))+'</b><em>'+volume({sets})+' kg</em></div>'+
    sets.map((x,i)=>'<div class="row setLine"><span>Set '+(i+1)+'</span><b>'+(x.w?x.w+' kg':'Bodyweight')+' × '+x.r+'</b></div>').join('')+'</div>'
  }
+ const pulse=sessionPulse(a)
  const status=window.Phone&&a.m?.status!=='Stopped'?'<p>Watch stop unconfirmed. Check your watch.</p>':''
  journalPage('<div id=summary><div class="row reviewHeading"><h1>'+safe(sessionName(a))+'</h1><button id=editWorkout>Edit</button></div>'+
   '<em>'+journalDate(id)+'</em><div class=recap><small>WORKOUT TIME</small><strong>'+duration(a)+'</strong>'+
   '<div class=row><span>'+groups.size+' exercises</span><span>'+a.sets.length+' sets</span><span>'+volume(a)+' kg</span></div></div>'+
-  (a.m?.peak||a.m?.kcal?'<div class="row biometrics">Peak '+(a.m?.peak||'—')+' bpm <span>'+ (a.m?.kcal??'—')+' kcal</span></div>':'')+status+
+  workoutPulseCard(a,pulse)+status+
   (a.note?'<p class=journalNote>'+safe(a.note)+'</p>':'')+'<h3>Exercises</h3>'+(details||'<p>No sets logged. Tap Edit to add a set.</p>')+
   '<button id=deleteWorkout class=danger>Delete session</button></div>','‹ History')
+ bindWorkoutPulse(pulse)
  $('editWorkout').onclick=()=>editWorkout(id)
  $('deleteWorkout').onclick=()=>confirmDelete(a)
 }
@@ -155,7 +157,7 @@ function editWorkout(id){
   if(raw!==originalDuration&&(end<=id||end>Date.now())){
    $('elapsed').focus();$('saveError').textContent='Enter a positive duration that ends in the past.';return
   }
-  const updated={...a,title:$('workoutName').value.trim(),note:$('workoutNotes').value.trim(),end,
+  const updated={...a,recordedEnd:a.recordedEnd??a.end,title:$('workoutName').value.trim(),note:$('workoutNotes').value.trim(),end,
     edited:Math.max(Date.now(),(a.edited||0)+1),
     sets:[...Array.from(container.children,row=>row.setData()),...a.sets.slice(originalCount)]}
   if(!commitJournal({...data,past:data.past.map(x=>x.id===id?updated:x)}))return

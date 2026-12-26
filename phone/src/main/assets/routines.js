@@ -4,12 +4,13 @@ data.plans ??= [
  ['Legs',[9,12,10,13,15]]
 ].map(([name,ids])=>({name,steps:ids.map(n=>({n,c:3,r:10}))}))
 
-let sentPlan
+let sentPlan,expandedFor
 function renderPlans(){
  const box=$('plans')
  if(!s?.plan){
-  box.innerHTML='<div class=row><h2>Routines</h2><button onclick="editPlan()">＋ New</button></div><div class=planList>'+
-   data.plans.map((p,i)=>'<button onclick="previewPlan('+i+')">'+safe(p.name)+'<em>'+p.steps.length+' exercises · '+sum(p.steps,x=>x.c)+' sets</em></button>').join('')+'</div>'
+  const collapsed=s&&expandedFor!==s.id
+  box.innerHTML='<div class=row>'+(s?'<button id="routineToggle" aria-expanded="'+!collapsed+'" onclick="expandedFor=expandedFor===s.id?null:s.id;renderPlans()">Routines '+(collapsed?'＋':'−')+'</button>':'<h2>Routines</h2>')+'<button onclick="editPlan()">＋ New</button></div><div class=planList '+(collapsed?'hidden':'')+'>'+
+   data.plans.map((p,i)=>'<button onclick="previewPlan('+i+')"><span class=planIcon>'+motionIcon(p.name)+'</span><b>'+safe(p.name)+'</b><em>'+p.steps.length+' exercises</em></button>').join('')+'</div>'
   return
  }
  const p=s.plan
@@ -72,6 +73,7 @@ function editPlan(i){
    return
   }
   data.plans[i??data.plans.length]={name,steps}
+  if(s)expandedFor=s.id
   save();renderPlans();$('modal').close()
  }
 }

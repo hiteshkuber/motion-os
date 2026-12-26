@@ -34,8 +34,6 @@ function createExercise(){
  }
 }
 function tab(stats){
- $('health').hidden=true
- $('healthTab').classList.remove('on')
  window.scrollTo(0,0)
  $('recovery').hidden=true;$('recover').classList.remove('on')
  $('training').hidden=stats;$('insights').hidden=!stats
