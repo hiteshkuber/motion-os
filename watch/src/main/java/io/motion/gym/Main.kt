@@ -81,6 +81,7 @@ class Main:Activity(){
             if(perms.any { checkSelfPermission(it)!=0 }) enable()
             else startForegroundService(Intent(this,Tracker::class.java).setAction("start"))
         }
+        action("Health"){healthMenu()}
         action("Last workout"){
             val prefs=getSharedPreferences("gym",0)
             val a=JSONObject(prefs.getString("last","{}")!!)
@@ -198,6 +199,7 @@ class Main:Activity(){
     super.onCreate(b)
     window.statusBarColor=0xff081a15.toInt()
     setContentView(scroll)
+    if(Daily.enabled(this))Daily.configure(this,true)
     enable()
     panel.post(object:Runnable{
         override fun run(){

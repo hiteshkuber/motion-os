@@ -1,0 +1,28 @@
+[hidden]{display:none!important}
+body{padding-bottom:110px}
+.tabs{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;width:min(94%,580px);box-shadow:0 4px 24px #10372a22;background:#fff;border:1px solid #e7ede7;margin:0;padding:6px;border-radius:30px}
+.tabs button{font-size:clamp(12px,3.4vw,15px);min-height:44px}
+.idle #clock{font-size:clamp(30px,8vw,48px);letter-spacing:-1.4px}
+.idle #wave{opacity:.56}
+.libraryTitle{margin:18px 0 10px}
+#libraryToggle{font-size:18px;padding-left:0;letter-spacing:-.6px;background:transparent}
+#libraryToggle:after{content:' ＋';font-size:14px}
+#libraryToggle[aria-expanded=true]:after{content:' −'}
+#health h2{margin:8px 0;font-size:28px}
+.healthPages{display:flex;gap:6px;margin-top:12px}
+.healthPages button{border-radius:22px;flex:1;padding:12px 5px}
+.dayPicker{margin:10px 0}
+.dayPicker button{background:transparent;padding:9px}
+.dayPicker button:first-child,.dayPicker button:last-child{font-size:24px;width:44px}
+button:disabled{opacity:.35}
+.dailyHero{background:#103327;border-radius:24px;color:#ecf8ea;padding:23px;font-size:13px}
+.dailyHero strong{font-size:42px;color:#cbf6a8;margin:10px 0}
+.healthTiles{display:flex;gap:7px;margin:10px 0 14px}
+.healthTiles div{flex:1;min-width:0;padding:15px 8px;background:white;border-radius:16px;font-size:12px;color:#53635c}
+.healthTiles b{display:block;color:#112c20;font-size:clamp(14px,4vw,19px);margin-top:8px;overflow-wrap:anywhere}
+#health .card{margin-bottom:12px;padding:16px}
+#health h3{margin:0 0 12px;font-size:17px}
+.healthBars{display:flex;align-items:end;gap:2px;margin:16px 0 4px}
+.healthBars>div{flex:1;text-align:center;font-size:11px;color:#526b60;min-width:0}
+.healthBars b{font-size:clamp(9px,2.6vw,13px);font-variant-numeric:tabular-nums}
+.healthBars div div{width:68%;border-radius:6px;margin:7px auto}

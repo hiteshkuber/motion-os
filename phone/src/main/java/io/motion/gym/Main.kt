@@ -48,6 +48,9 @@ class Main : Activity(), DataClient.OnDataChangedListener {
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
     fun read(item:DataItem){
+        if(item.uri.path?.startsWith("/well/")==true) item.data?.let {
+            web.evaluateJavascript("window.dailyUpdate && dailyUpdate(JSON.parse("+JSONObject.quote(String(it))+"))",null)
+        }
         if(item.uri.path=="/stats" || item.uri.path?.startsWith("/log/")==true) item.data?.let {
             web.evaluateJavascript("window.receive && receive(JSON.parse("+JSONObject.quote(String(it))+"))",null)
         }
