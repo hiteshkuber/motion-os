@@ -37,7 +37,7 @@ internal object Daily {
         }
     }
     fun status(c:Context,message:String){
-        update(c,"status",true){it.put("message",message)}
+        update(c,"status",true){it.put("message",message).put("pulseStatus","Workout only")}
     }
     fun configure(context:Context,on:Boolean,done:()->Unit={}){
         val c=context.applicationContext
@@ -47,6 +47,7 @@ internal object Daily {
             try {
                 val client=HealthServices.getClient(c).passiveMonitoringClient
                 if(!enabled(c)){
+                    c.dailyPrefs().edit().putBoolean("pulseEnabled",false).apply()
                     client.clearPassiveListenerServiceAsync().await()
                     status(c,"Activity off")
                     return@launch
@@ -56,13 +57,21 @@ internal object Daily {
                 val supported=caps.supportedDataTypesPassiveMonitoring
                 val types=setOf<DataType<*,*>>(DataType.STEPS_DAILY,DataType.CALORIES_DAILY,
                     DataType.DISTANCE_DAILY,DataType.STEPS).intersect(supported).toMutableSet()
+                val pulseStatus=when {
+                    !c.dailyPrefs().getBoolean("pulseEnabled",false) -> "Workout only"
+                    !c.canReadPulse() -> "Background permission needed"
+                    DataType.HEART_RATE_BPM !in supported -> "Daily HR unavailable"
+                    else -> {types.add(DataType.HEART_RATE_BPM); "Daily HR enabled"}
+                }
                 val config=PassiveListenerConfig.Builder()
                 if(types.isEmpty()){
                     status(c,"Daily readings unavailable")
                     return@launch
                 }
                 client.setPassiveListenerServiceAsync(DailyListener::class.java,config.setDataTypes(types).build()).await()
-                status(c,"Activity enabled")
+                update(c,"status",true){
+                    it.put("message","Activity enabled").put("pulseStatus",pulseStatus)
+                }
             } catch(e:Exception){
                 status(c,"Check permissions and retry")
             } finally {
@@ -115,6 +124,13 @@ class DailyListener:PassiveListenerService(){
                 }
             }
         }
+        if(dailyPrefs().getBoolean("pulseEnabled",false) && canReadPulse()){
+            dataPoints.getData(DataType.HEART_RATE_BPM).forEach {
+                val bpm=it.pulseValue()?:return@forEach
+                val time=it.getTimeInstant(boot).toEpochMilli()
+                record(time){row->recordPulse(row,time,bpm,false)}
+            }
+        }
         for((day,edits) in changes)Daily.update(this,day){row->edits.forEach{it(row)}}
     }
 }
@@ -136,6 +152,7 @@ internal fun Main.healthMenu(){
         Daily.configure(ctx,on){if(!isDestroyed && Tracker.id==0L)healthMenu()}
     }
     if(Daily.enabled(this)){
+        action("Heart rate"){pulseMenu()}
         action("Retry setup"){change(true)}
         action("Turn off"){change(false)}
     }else{

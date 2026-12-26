@@ -234,6 +234,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  val client by lazy { Wearable.getDataClient(this) }
  val health by lazy { HealthServices.getClient(this).exerciseClient }
  var desired=0L
+ var pulseTime=0L
  var hr=0
  var kcal=0
  var peak=0
@@ -349,7 +350,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
                     val saved=JSONObject(prefs.getString("last","{}")!!)
                     sets=if(saved.optLong("id")==id)saved.getJSONArray("sets") else org.json.JSONArray()
                     persist(false)
-                    hr=0; kcal=0; peak=0
+                    pulseTime=0L;hr=0; kcal=0; peak=0
                     try {
                         val config=ExerciseConfig.builder(ExerciseType.STRENGTH_TRAINING)
                             .setDataTypes(setOf(DataType.HEART_RATE_BPM,DataType.CALORIES_TOTAL))
@@ -402,8 +403,10 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  }
  override fun onDataChanged(events:DataEventBuffer){ events.forEach { read(it.dataItem) } }
  fun send(){
-    info="$status\n$hr bpm · $kcal kcal"
-    val data=JSONObject().put("id",id).put("hr",hr).put("peak",peak).put("kcal",kcal)
+    val live=if(System.currentTimeMillis()-pulseTime in 0L..30000L)hr else 0
+    val displayPulse=if(live>0)live.toString() else "—"
+    info="$status\n$displayPulse bpm · $kcal kcal"
+    val data=JSONObject().put("id",id).put("hr",live).put("peak",peak).put("kcal",kcal)
         .put("status",status).put("time",System.currentTimeMillis()).put("rest",restData())
     client.putDataItem(PutDataRequest.create("/stats").setData(data.toString().toByteArray()).setUrgent())
  }
@@ -413,8 +416,16 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
  override fun onAvailabilityChanged(dataType:DataType<*,*>,availability:Availability){}
  override fun onExerciseUpdateReceived(update:ExerciseUpdate){
     if(id==0L)return
-    update.latestMetrics.getData(DataType.HEART_RATE_BPM).forEach {
-        hr=it.value.toInt(); peak=maxOf(hr,peak)
+    val boot=bootTime()
+    update.latestMetrics.getData(DataType.HEART_RATE_BPM).sortedBy { it.timeDurationFromBoot }.forEach {
+        val bpm=it.pulseValue()?:return@forEach
+        val time=it.getTimeInstant(boot).toEpochMilli()
+        if(time<id-2000 || time<=pulseTime)return@forEach
+        if(time/60000!=pulseTime/60000){
+            Daily.update(this,watchDay(time)){row->recordPulse(row,time,bpm,true)}
+        }
+        pulseTime=time
+        hr=bpm; peak=maxOf(hr,peak)
     }
     update.latestMetrics.getData(DataType.CALORIES_TOTAL)?.let { kcal=it.total.toInt() }
     if(update.exerciseStateInfo.state.isEnded){ if(desired==id) desired=0; finishSession("Stopped") }
