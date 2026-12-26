@@ -26,6 +26,12 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         }
         web.loadUrl("file:///android_asset/index.html")
     }
+    @Suppress("DEPRECATION","OVERRIDE_DEPRECATION")
+    override fun onBackPressed(){
+        web.evaluateJavascript("window.handleBack && handleBack()"){
+            if(it!="true" && !isFinishing)super.onBackPressed()
+        }
+    }
     @JavascriptInterface fun suggestions(json:String){
         client.putDataItem(PutDataRequest.create("/suggestions").setData(json.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
@@ -42,8 +48,15 @@ class Main : Activity(), DataClient.OnDataChangedListener {
         client.putDataItem(PutDataRequest.create("/session").setData("$id,$active".toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }
-    @JavascriptInterface fun exercise(key:Int,name:String){
+    @JavascriptInterface fun review(id:Long,json:String){
+        if(id<=0)return
+        client.putDataItem(PutDataRequest.create("/review/$id").setData(json.toByteArray()).setUrgent())
+            .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
+    }
+    @JavascriptInterface fun exercise(key:Int,name:String,primary:String){
         if(key<1000 || name.length !in 1..48)return
+        client.putDataItem(PutDataRequest.create("/primary/$key").setData(primary.toByteArray()).setUrgent())
+            .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
         client.putDataItem(PutDataRequest.create("/exercise/$key").setData(name.toByteArray()).setUrgent())
             .addOnFailureListener { web.evaluateJavascript("syncError()",null) }
     }

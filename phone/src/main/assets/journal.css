@@ -1,0 +1,38 @@
+body:has(#journal[open]){overflow:hidden}
+#journal{width:min(100%,560px);max-width:100%;height:100dvh;max-height:100%;margin:auto;padding:0;border-radius:0;overflow-y:auto;background:#f4f7f4;overscroll-behavior:contain}
+.journalTop{position:sticky;top:0;z-index:2;padding:12px 16px;background:#f4f7f4f2;backdrop-filter:blur(16px);border-bottom:1px solid #dfebe2}
+.journalTop button{padding:12px 0;background:transparent;min-width:76px;text-align:left;color:#285a43}
+.journalTop button:last-child{text-align:right;font-size:17px}
+.journalTop b{letter-spacing:-.6px}
+#journal .sheet{padding:8px 5% 40px;overflow-wrap:anywhere}
+#journal h1{font-size:29px;margin:12px 0;letter-spacing:-1.1px}
+#journal h3{font-size:16px;letter-spacing:-.3px;margin:24px 0 12px}
+#journal em{color:#597064;margin:0}
+#journal button:focus-visible{outline:2px solid #326345}
+#journal .workoutCard,.liftCard{width:100%;background:white;border:1px solid #e4ece5;text-align:left;border-radius:21px;padding:16px;margin:0 0 10px}
+#journal .workoutCard b{font-size:19px;letter-spacing:-.5px}
+.workoutCard .row>span:first-of-type:last-child{color:#438160;font-size:24px}
+.workoutCard p{margin:1px 0 12px}
+.miniStats,.setLine{padding-top:10px;border-top:1px solid #edf2ed;font-size:13px;color:#365545}
+.reviewHeading button{background:#d8efdb;color:#153b2c;min-width:68px}
+.recap{background:radial-gradient(ellipse at 120% 130%,#30684b,#103328 70%);color:#e9f8ed;padding:19px 20px;border-radius:23px;margin:18px 0 10px}
+.recap strong{font-size:40px;letter-spacing:-1.5px;margin:7px 0 20px;color:#ceffa4}
+.recap .row{font-size:13px;flex-wrap:wrap}
+.biometrics{font-size:14px;font-weight:600;padding:10px}
+.setLine{margin-top:10px;font-variant-numeric:tabular-nums}
+.setLine b{font-size:15px;color:#122e21}
+.liftCard em{flex-shrink:0}
+.journalNote{white-space:pre-line;padding:14px;border-radius:14px;background:#e7f0e6;color:#284336}
+#journal .danger,.saveJournal,#appendSet{width:100%;padding:15px;margin-top:16px;border-radius:18px;font-weight:600}
+#journal .danger{color:#ad372b;background:#fbe8e5}
+#journal #deleteNow{background:#aa3129;color:white}
+#journal .saveJournal{background:#12392c;color:#d2ffac;margin-top:8px}
+#journal label{display:block;font-size:13px;margin-top:12px;font-weight:600;color:#486050}
+#journal label input,#journal textarea{border:1px solid #d7e4dc;text-align:left;margin-top:6px;border-radius:12px;background:white;padding:12px;width:100%;font:16px Arial,sans-serif;color:#182e22}
+#editRows select{width:calc(100% - 54px);font-weight:600;min-height:44px}
+#editRows button{margin:0;background:#f9ede7;color:#943633;padding:0;width:44px;height:44px;font-size:22px}
+#journal #appendSet{background:#e1efde;color:#205034;margin:0}
+#saveError{color:#a43223}
+.editDock{position:sticky;bottom:0;padding-bottom:12px;background:linear-gradient(transparent,#f4f7f4 28%)}
+#discardDraft{color:#a52c20;background:#fae9e6}
+#resumeDraft{width:100%;margin-top:8px;background:#d8efdb}

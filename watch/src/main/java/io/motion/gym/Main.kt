@@ -47,7 +47,13 @@ class Main:Activity(){
     setPadding(d/8,d/6,d/8,d/4)
  }}
  val scroll by lazy { android.widget.ScrollView(this).apply { setBackgroundColor(0xff081a15.toInt());isVerticalScrollBarEnabled=false;addView(panel) } }
- fun clear(){ panel.removeAllViews();scroll.scrollTo(0,0) }
+ var backAction:(()->Unit)?=null
+ @Suppress("DEPRECATION","OVERRIDE_DEPRECATION")
+ override fun onBackPressed(){
+    val callback=backAction
+    if(callback==null)super.onBackPressed() else callback()
+ }
+ fun clear(){ backAction=null;panel.removeAllViews();scroll.scrollTo(0,0) }
  fun action(title:String,click:()->Unit){
     panel.addView(Button(this).apply{
         text=title;isAllCaps=false;textSize=14f
@@ -66,7 +72,9 @@ class Main:Activity(){
  var weight=0
  var reps=10
  var count=1
+ var pickerBack:(()->Unit)?=null
  fun home(){
+    pickerBack=null
     clear()
     shown=Tracker.id
     if(shown==0L)panel.addView(android.widget.ImageView(this).apply {
@@ -98,33 +106,7 @@ class Main:Activity(){
         }
         action("Disconnect"){stopService(service);finish()}
     } else {
-        action("Log exercise"){
-            clear()
-            action("Back"){home()}
-            val plan=JSONObject(getSharedPreferences("gym",0).getString("routine","{}")!!)
-            if(plan.optLong("id")==shown){
-                val steps=plan.optJSONArray("steps")
-                if(steps!=null){
-                    label(plan.optString("name"))
-                    for(j in 0 until steps.length()){
-                        val step=steps.getJSONObject(j)
-                        val n=step.getInt("n")
-                        val target=step.getInt("r")
-                        val sets=step.getInt("c")
-                        action(exerciseName(n)+"\n$sets × $target reps"){
-                            if(n!=current)weight=0
-                            current=n;reps=target;count=1;editor()
-                        }
-                    }
-                    label("All exercises")
-                }
-            }
-            val choices=custom.all.keys.mapNotNull { it.toIntOrNull() }.sortedBy { exerciseName(it) }+names.indices
-            choices.forEach { i -> action(exerciseName(i)){
-                if(i!=current){weight=0;reps=10}
-                current=i;count=1;editor()
-            }}
-        }
+        action("Log exercise"){musclePicker()}
         action("Repeat last set"){Tracker.instance?.repeatLast()}
         action("Rest timer"){
             clear()
@@ -170,6 +152,7 @@ class Main:Activity(){
  }
  fun editor(showTip:Boolean=true){
     clear()
+    backAction=pickerBack
     label(exerciseName(current))
     if(showTip)suggestion()
     fun step(title:String,change:(Int)->String){
@@ -194,7 +177,7 @@ class Main:Activity(){
         if(shown==Tracker.id)repeat(count){Tracker.instance?.logSet(current,weight/2.0,reps)}
         home()
     }
-    action("Cancel"){home()}
+    action("Cancel"){pickerBack?.invoke()?:home()}
  }
  override fun onCreate(b:Bundle?){
     super.onCreate(b)
@@ -310,6 +293,7 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     logSet(x.getInt("n"),x.getDouble("w"),x.getInt("r"))
  }
  fun persist(done:Boolean){
+    if(prefs.getLong("discard",0)==id)return
     val now=System.currentTimeMillis()
     val a=JSONObject().put("id",id).put("sets",sets).put("rev",sets.length()+if(done)2 else 1)
         .put("rest",restData()).put("time",now).put("status",status).put("peak",peak).put("kcal",kcal)
@@ -374,6 +358,29 @@ class Tracker:Service(), DataClient.OnDataChangedListener, ExerciseUpdateCallbac
     info=result
  }
  fun read(item:DataItem){
+    if(item.uri.path?.startsWith("/primary/")==true){
+        val key=item.uri.lastPathSegment?.toIntOrNull()?:return
+        getSharedPreferences("primary",0).edit().putString(key.toString(),String(item.data?:return)).apply()
+        return
+    }
+    if(item.uri.path?.startsWith("/review/")==true){
+        val edit=JSONObject(String(item.data?:return))
+        val key=edit.getLong("id")
+        val last=JSONObject(prefs.getString("last","{}")!!)
+        if(edit.optBoolean("deleted")){
+            if(key==id || key==desired){
+                prefs.edit().putLong("discard",key).apply()
+                if(key==desired)desired=0
+            }
+            if(last.optLong("id")==key)prefs.edit().remove("last").putLong("closed",key).apply()
+            client.deleteDataItems(android.net.Uri.parse("wear://*/log/$key"))
+        }else if(last.optLong("id")==key && last.has("end") &&
+            edit.optLong("revision")>last.optLong("revision")){
+            last.put("sets",edit.getJSONArray("sets")).put("revision",edit.getLong("revision"))
+            prefs.edit().putString("last",last.toString()).apply()
+        }
+        return
+    }
     if(item.uri.path=="/suggestions"){
         prefs.edit().putString("suggestions",String(item.data?:return)).apply()
         return

@@ -4,7 +4,7 @@
 article{position:relative;overflow:hidden;background:#102a22;color:white;border-radius:26px;padding:24px;isolation:isolate}svg{position:absolute;width:62%;height:100%;right:0;top:0;z-index:-1}small{font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#bfe992}strong{display:block;font-size:clamp(44px,9vw,74px);letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:14px 0}#link{font-size:13px;color:#d5e4db;background:#102a22cc;width:fit-content}article button,form button{background:#c9f6a5;color:#142b1d;width:100%;margin-top:22px;padding:16px;font-size:17px}
 section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:white;border-radius:18px;padding:16px 10px;color:#626d66;font-size:13px}section b{display:block;color:#19261f;font-size:21px;margin-top:7px}h2{letter-spacing:-.8px;font-size:23px;margin:22px 0 14px}nav{overflow:auto;justify-content:start;scrollbar-width:none;padding:12px 0}nav button{border-radius:24px;font-size:14px;padding:10px 16px}.on{background:#18392d;color:white}input{width:100%;border:1px solid #dee3db;min-width:0}#list,.card{background:white;border-radius:18px;padding:0 16px}.item{width:100%;text-align:left;padding:16px 0;border-radius:0;border-bottom:1px solid #eee}.item:last-child{border:none}.item span{flex:1}em,p{color:#69736d;font-size:13px;font-style:normal;font-weight:400;line-height:1.5}em{display:block;margin-top:3px}.item b{background:#edf5e8;border-radius:12px;padding:9px;color:#28563d;font-size:18px}dialog{width:min(94%,440px);padding:22px;border:0;border-radius:24px;color:inherit}dialog::backdrop{background:#061e18aa}dialog h2{margin:8px 0}label{flex:1;min-width:0;font-size:13px}label input{margin-top:7px;padding:12px 6px;font-size:20px;text-align:center}.card{padding:14px;margin-bottom:8px}summary{cursor:pointer;font-weight:bold}
 </style>
-<link rel=stylesheet href="plus.css"><link rel=stylesheet href="health.css"><header><b class=row><img width=42 src=mark.svg alt="">Motion OS</b><button onclick="historyView()">History</button></header>
+<link rel=stylesheet href="plus.css"><link rel=stylesheet href="health.css"><link rel=stylesheet href="journal.css"><header><b class=row><img width=42 src=mark.svg alt="">Motion OS</b><button onclick="historyView()">History</button></header>
 <div class=tabs aria-label="Main navigation" role=navigation><button id=train onclick="tab(false)">Train</button><button id=healthTab onclick="openHealth()">Health</button><button id=recover onclick="openRecovery()">Recovery</button><button id=stats onclick="tab(true)">Analytics</button></div><p id=healthError hidden>Storage full. New health data may be lost.</p><main id=health hidden></main><main id=recovery hidden></main><main id=insights hidden></main><main id=training><article><svg viewBox="0 0 300 300" preserveAspectRatio="none" id="wave"></svg>
 <small id="state"></small><strong id="clock"></strong><div id="link"></div><button id="toggle"></button></article>
 <section id=liveMetrics><div>Heart rate<b id="pulse"></b></div><div>Calories<b id="energy"></b></div><div>Total sets<b id="count"></b></div></section>
@@ -20,7 +20,7 @@ section{display:flex;gap:9px;margin:12px 0 28px}section div{flex:1;background:wh
 <div id="plans"></div><div id="log"></div>
 <div class="row libraryTitle"><button id=libraryToggle onclick="toggleLibrary()">Exercise library</button><button onclick="createExercise()">＋ Create</button></div>
 <div id=browserList hidden><input type=search id="query" placeholder="Search exercises" oninput="library()"><nav id="filters"></nav><div id="list"></div></div>
-</main><dialog id="modal"></dialog>
+</main><dialog id="journal" aria-label="Workout history"></dialog><dialog id="modal"></dialog>
 <script>
 const $=id=>document.getElementById(id)
 for(let i=0;i<7;i++)$('wave').innerHTML+='<path fill="none" stroke="#c9f6a5" opacity="'+(.14+i*.025)+'" d="M0 '+(240+i*5)+' C140 '+(230-i*6)+' 160 '+(-30+i*18)+' 320 '+(42+i*14)+'"/>'
@@ -30,6 +30,7 @@ let data=JSON.parse(localStorage.motion||'{"past":[]}'),s=data.live,filter='All'
 function save(){data.live=s;localStorage.motion=JSON.stringify(data)}
 function duration(a){let n=Math.max(0,Math.floor(((a.end||Date.now())-a.id)/1000));return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':')}
 function receive(m){
+if(data.removed?.[m.id])return
 if(m.sets){
  let a=[s,...data.past].find(x=>x?.id===m.id)
  if(!a){
@@ -50,11 +51,12 @@ if(m.sets){
   if(a===s){data.past.unshift(s);s=null;window.Phone?.session(a.id,false)}
  }
  data.past.sort((a,b)=>b.id-a.id)
- save();render();if($('summary'))historyView()
+ if(a.edited){a.edited=Math.max(a.edited+1,Date.now());sendReview(a)}
+ save();render();refreshJournal(m.id)
  return
 }
 receiveRest(m.rest)
-let a=[s,...data.past].find(x=>x?.id===m.id);if(a&&(!a.m||m.time>a.m.time)){a.m=m;save();tick();if($('summary'))historyView()}}
+let a=[s,...data.past].find(x=>x?.id===m.id);if(a&&(!a.m||m.time>a.m.time)){a.m=m;save();tick();refreshJournal(m.id)}}
 function syncError(){failed=true;tick()}
 function tick(){
 renderRest()
@@ -86,9 +88,16 @@ if(!$('modal').open)$('modal').showModal()
 }
 function start(plan){failed=false;s={id:Date.now(),sets:[],plan};save();window.Phone?.session(s.id,true);render()}
 $('toggle').onclick=()=>s?show('Finish workout?','<p>'+s.sets.length+' sets · '+total(s)+' kg lifted</p><form><button type=button onclick="finish()">Stop Gym & save</button></form>'):start()
-function finish(){s.end=Date.now();data.past.unshift(s);s=null;save();window.Phone?.session(data.past[0].id,false);render();historyView()}
-function historyView(){
-show('History','<div id=summary>'+ (data.past.map((a,i)=>'<details class=card '+(!i?'open':'')+'><summary>'+(a.plan?safe(a.plan.name)+' · ':'')+new Date(a.id).toLocaleString()+'</summary><p>'+duration(a)+' · '+a.sets.length+' sets · '+total(a)+' kg lifted<br>Peak '+(a.m?.peak||'—')+' bpm · '+(a.m?.kcal??'—')+' kcal<br>'+(!window.Phone?'Browser session':a.m?.status==='Stopped'?'Watch stopped':'Watch stop unconfirmed · Check watch')+'</p>'+rows(a,false)+'</details>').join('')||'<p>Completed sessions will appear here.</p>')+'</div>')
+function finish(){
+ const id=s.id
+ s.end=Date.now()
+ data.past.unshift(s)
+ s=null
+ save()
+ window.Phone?.session(id,false)
+ $('modal').close()
+ render()
+ review(id)
 }
 function entry(n,i){
 if(!s)return show(safe(titleOf(n)),'<form><button type=button onclick="start();entry('+n+')">Start Gym to log sets</button></form>')
@@ -99,5 +108,5 @@ function done(){$('modal').close();save();render()}
 $('f').onsubmit=e=>{e.preventDefault();let f=e.target.elements,x={n,w:+f.w.value,r:+f.r.value};if(edit)s.sets[i]=x;else {for(let j=0;j<+f.c.value;j++)s.sets.push({...x});updateRest(s.rest?.seconds??90,true)}done()}
 if(edit)$('del').onclick=()=>{s.sets.splice(i,1);done()}
 }
-</script><script src="plus.js"></script><script src="health.js"></script><script src="heart.js"></script><script src="sleep.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script>render();setInterval(tick,1000)
+</script><script src="plus.js"></script><script src="health.js"></script><script src="heart.js"></script><script src="sleep.js"></script><script src="recovery.js"></script><script src="progression.js"></script><script src="rest.js"></script><script src="routines.js"></script><script src="journal.js"></script><script>render();setInterval(tick,1000)
 </script></html>

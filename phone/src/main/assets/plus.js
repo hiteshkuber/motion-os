@@ -10,7 +10,7 @@ data.custom??=[]
 const catalog=()=>[...data.custom,...base]
 const exercise=id=>base[id]||data.custom.find(x=>x.id===id)
 const titleOf=id=>exercise(id)?.name||'Custom exercise'
-function publish(x){window.Phone?.exercise(x.id,x.name)}
+function publish(x){window.Phone?.exercise(x.id,x.name,x.primary.map(m=>muscles.indexOf(m)).join(","))}
 data.custom.forEach(publish)
 function library(){
  $('filters').innerHTML=['All','Custom',...Object.keys(groups)].map(g=>`<button class="${filter===g?'on':''}" onclick="filter=this.textContent;library()">${g}</button>`).join('')
